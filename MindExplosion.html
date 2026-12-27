@@ -306,7 +306,9 @@ textarea:focus-visible,
 }
 
 .viewport.is-panning,
-.viewport.is-panning .mind-node {
+.viewport.is-panning .mind-node,
+.viewport.is-pinching,
+.viewport.is-pinching .mind-node {
   cursor: grabbing;
 }
 
@@ -1378,13 +1380,13 @@ kbd {
 
     <main class="workspace">
       <section class="canvas-area" aria-label="Mindmap-Arbeitsfläche">
-        <div id="viewport" class="viewport" tabindex="0" aria-label="Mindmap. Knoten mit Tab und Eingabetaste erweitern.">
+        <div id="viewport" class="viewport" tabindex="0" aria-label="Mindmap. Mit Mausrad oder zwei Fingern zoomen. Knoten mit Tab und Eingabetaste erweitern.">
           <div id="canvas" class="canvas">
             <svg id="edges" class="edges" aria-hidden="true"></svg>
             <div id="nodes-layer" class="nodes-layer"></div>
           </div>
         </div>
-        <div class="canvas-hint" aria-hidden="true">Ziehen zum Verschieben <span>·</span> Mausrad zum Zoomen</div>
+        <div class="canvas-hint" aria-hidden="true">Ziehen zum Verschieben <span>·</span> Mausrad oder zwei Finger zum Zoomen</div>
         <div class="zoom-controls" aria-label="Zoom-Steuerung">
           <button id="zoom-out" class="icon-button" type="button" aria-label="Verkleinern" title="Verkleinern">
             <svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg>
@@ -2158,6 +2160,9 @@ kbd {
   let toastTimer = null;
   let drag = null;
   let pan = null;
+  let pinch = null;
+  let suppressClickUntil = 0;
+  const touchPointers = new Map();
   let suppressSave = false;
   const editSnapshots = { label: null, title: null };
 
@@ -2717,6 +2722,7 @@ kbd {
     const element = event.target.closest('.mind-node');
     if (!element || event.button !== 0) return;
     event.stopPropagation();
+    if (pinch || touchPointers.size > 1) return;
     if (event.target.closest('.node-link-indicator')) return;
     const id = element.dataset.id;
     selectNode(id);
@@ -2738,7 +2744,7 @@ kbd {
   }
 
   function onNodePointerMove(event) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (pinch || !drag || event.pointerId !== drag.pointerId) return;
     const deltaX = event.clientX - drag.startX;
     const deltaY = event.clientY - drag.startY;
     if (!drag.moved && Math.hypot(deltaX, deltaY) < 3) return;
@@ -2761,17 +2767,29 @@ kbd {
     event.preventDefault();
   }
 
-  function onNodePointerUp(event) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.moved) scheduleSave();
+  function cancelNodeDrag() {
     drag = null;
     window.removeEventListener('pointermove', onNodePointerMove);
     window.removeEventListener('pointerup', onNodePointerUp);
     window.removeEventListener('pointercancel', onNodePointerUp);
   }
 
+  function onNodePointerUp(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (drag.moved) scheduleSave();
+    cancelNodeDrag();
+  }
+
+  function cancelPan() {
+    if (pan && ui.viewport.hasPointerCapture(pan.pointerId)) {
+      ui.viewport.releasePointerCapture(pan.pointerId);
+    }
+    pan = null;
+    ui.viewport.classList.remove('is-panning');
+  }
+
   function onViewportPointerDown(event) {
-    if (event.button !== 0 || event.target.closest('.mind-node')) return;
+    if (pinch || touchPointers.size > 1 || event.button !== 0 || event.target.closest('.mind-node')) return;
     pan = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -2784,7 +2802,7 @@ kbd {
   }
 
   function onViewportPointerMove(event) {
-    if (!pan || event.pointerId !== pan.pointerId) return;
+    if (pinch || !pan || event.pointerId !== pan.pointerId) return;
     view.x = pan.viewX + event.clientX - pan.startX;
     view.y = pan.viewY + event.clientY - pan.startY;
     applyView();
@@ -2792,9 +2810,98 @@ kbd {
 
   function onViewportPointerUp(event) {
     if (!pan || event.pointerId !== pan.pointerId) return;
-    pan = null;
-    ui.viewport.classList.remove('is-panning');
-    if (ui.viewport.hasPointerCapture(event.pointerId)) ui.viewport.releasePointerCapture(event.pointerId);
+    cancelPan();
+  }
+
+  function localCenter(points, rectangle) {
+    const center = points.reduce(function (result, point) {
+      result.x += point.x;
+      result.y += point.y;
+      return result;
+    }, { x: 0, y: 0 });
+    return {
+      x: center.x / points.length - rectangle.left,
+      y: center.y / points.length - rectangle.top
+    };
+  }
+
+  function pointerDistance(points) {
+    return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+  }
+
+  function releaseTouchPointer(pointerId) {
+    if (ui.viewport.hasPointerCapture(pointerId)) ui.viewport.releasePointerCapture(pointerId);
+  }
+
+  function onGesturePointerDown(event) {
+    if (event.pointerType !== 'touch') return;
+    touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touchPointers.size !== 2) return;
+    cancelNodeDrag();
+    cancelPan();
+    const points = Array.from(touchPointers.values());
+    const rectangle = ui.viewport.getBoundingClientRect();
+    const center = localCenter(points, rectangle);
+    pinch = {
+      pointerIds: Array.from(touchPointers.keys()),
+      startDistance: Math.max(1, pointerDistance(points)),
+      startZoom: view.zoom,
+      mapCenter: {
+        x: (center.x - view.x) / view.zoom,
+        y: (center.y - view.y) / view.zoom
+      }
+    };
+    touchPointers.forEach(function (_, pointerId) {
+      try {
+        ui.viewport.setPointerCapture(pointerId);
+      } catch (error) {
+        return;
+      }
+    });
+    suppressClickUntil = Date.now() + 350;
+    ui.viewport.classList.add('is-pinching');
+    event.preventDefault();
+  }
+
+  function onGesturePointerMove(event) {
+    if (event.pointerType !== 'touch' || !touchPointers.has(event.pointerId)) return;
+    touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!pinch || !pinch.pointerIds.includes(event.pointerId)) return;
+    const points = pinch.pointerIds.map(function (pointerId) { return touchPointers.get(pointerId); });
+    if (points.some(function (point) { return !point; })) return;
+    const rectangle = ui.viewport.getBoundingClientRect();
+    const center = localCenter(points, rectangle);
+    const nextZoom = clamp(pinch.startZoom * pointerDistance(points) / pinch.startDistance, 0.2, 2.5);
+    view.zoom = nextZoom;
+    view.x = center.x - pinch.mapCenter.x * nextZoom;
+    view.y = center.y - pinch.mapCenter.y * nextZoom;
+    suppressClickUntil = Date.now() + 350;
+    applyView();
+    event.preventDefault();
+  }
+
+  function onGesturePointerEnd(event) {
+    if (event.pointerType !== 'touch' || !touchPointers.has(event.pointerId)) return;
+    const wasPinching = Boolean(pinch);
+    touchPointers.delete(event.pointerId);
+    releaseTouchPointer(event.pointerId);
+    if (wasPinching) {
+      pinch = null;
+      suppressClickUntil = Date.now() + 350;
+      ui.viewport.classList.remove('is-pinching');
+      touchPointers.forEach(function (_, pointerId) { releaseTouchPointer(pointerId); });
+      event.preventDefault();
+    }
+    if (touchPointers.size === 0) {
+      pinch = null;
+      ui.viewport.classList.remove('is-pinching');
+    }
+  }
+
+  function onGestureClickCapture(event) {
+    if (Date.now() >= suppressClickUntil) return;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   function isEditable(target) {
@@ -2982,13 +3089,21 @@ kbd {
       }
     });
 
+    ui.viewport.addEventListener('pointerdown', onGesturePointerDown, { capture: true });
+    ui.viewport.addEventListener('pointermove', onGesturePointerMove, { capture: true });
+    ui.viewport.addEventListener('pointerup', onGesturePointerEnd, { capture: true });
+    ui.viewport.addEventListener('pointercancel', onGesturePointerEnd, { capture: true });
+    ['click', 'dblclick'].forEach(function (eventName) {
+      ui.viewport.addEventListener(eventName, onGestureClickCapture, { capture: true });
+    });
     ui.viewport.addEventListener('pointerdown', onViewportPointerDown);
     ui.viewport.addEventListener('pointermove', onViewportPointerMove);
     ui.viewport.addEventListener('pointerup', onViewportPointerUp);
     ui.viewport.addEventListener('pointercancel', onViewportPointerUp);
     ui.viewport.addEventListener('wheel', function (event) {
       event.preventDefault();
-      zoomAt(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1);
+      zoomAt(Math.exp(-delta * 0.001), event.clientX, event.clientY);
     }, { passive: false });
 
     ui.nodeLabel.addEventListener('focus', function () { editSnapshots.label = clone(model); });

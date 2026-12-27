@@ -298,7 +298,9 @@ textarea:focus-visible,
 }
 
 .viewport.is-panning,
-.viewport.is-panning .mind-node {
+.viewport.is-panning .mind-node,
+.viewport.is-pinching,
+.viewport.is-pinching .mind-node {
   cursor: grabbing;
 }
 

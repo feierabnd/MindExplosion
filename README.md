@@ -24,7 +24,8 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Aktueller Dateiname in der oberen Leiste, auch auf dem Handy
 - Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
 - Automatisch passende Text- und Rahmenfarben
-- Knoten verschieben, Arbeitsfläche verschieben und zoomen
+- Knoten und Arbeitsfläche verschieben
+- Zoom per Mausrad, Zwei-Finger-Geste oder Zoom-Schaltflächen
 - Automatisches Anordnen der Hauptzweige links und rechts
 - Rückgängig und Wiederholen
 - Automatische lokale Speicherung als draw.io-XML
@@ -53,6 +54,13 @@ Das Zahnrad in der Kopfzeile öffnet das Einstellungsmenü. Die erste Einstellun
 - **Übernehmen** wendet die Auswahl an, **Abbrechen** verwirft sie und **Standardfarben** stellt die Vorlage wieder her.
 
 Die Ebenening wird zusammen mit der Mindmap lokal und in der exportierten draw.io-Datei gespeichert.
+
+## Zoom
+
+- **Mausrad** über der Arbeitsfläche vergrößert oder verkleinert die Ansicht am Mauszeiger.
+- **Zwei Finger auseinanderziehen** vergrößert die Ansicht, **zusammenziehen** verkleinert sie. Werden beide Finger gemeinsam bewegt, verschiebt sich die Arbeitsfläche mit.
+- Die Schaltflächen **+**, **−** und die Prozentanzeige unten rechts zoomen stufig beziehungsweise passen die komplette Mindmap ein.
+- Der Zoombereich reicht von 20 % bis 250 %. Während einer Zwei-Finger-Geste werden Item-Ziehen und Link-Klicks pausiert.
 
 ## Tastenkürzel
 

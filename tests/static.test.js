@@ -58,6 +58,16 @@ test('items provide footer-launched image and safe link editors', () => {
   assert.match(app, /className = 'node-image'/);
 });
 
+test('viewport supports wheel and two-finger pinch zoom', () => {
+  assert.match(html, /Mausrad oder zwei Finger zum Zoomen/);
+  assert.match(app, /const touchPointers = new Map\(\)/);
+  assert.match(app, /event\.pointerType !== 'touch'/);
+  assert.match(app, /startDistance: Math\.max\(1, pointerDistance\(points\)\)/);
+  assert.match(app, /pinch\.startZoom \* pointerDistance\(points\) \/ pinch\.startDistance/);
+  assert.match(app, /addEventListener\('pointerdown', onGesturePointerDown, \{ capture: true \}\)/);
+  assert.match(app, /zoomAt\(Math\.exp\(-delta \* 0\.001\)/);
+});
+
 test('settings provide fixed level colors instead of per-node color swatches', () => {
   assert.match(html, /id="settings-dialog"/);
   assert.match(html, /id="level-color-settings"/);
