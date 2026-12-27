@@ -74,6 +74,44 @@
             <div id="nodes-layer" class="nodes-layer"></div>
           </div>
         </div>
+        <aside id="item-card" class="item-card" role="dialog" aria-modal="false" aria-labelledby="card-title" hidden>
+          <header class="item-card-header">
+            <div>
+              <span class="item-card-kicker">Item-Details</span>
+              <h2 id="card-title"></h2>
+            </div>
+            <button id="close-item-card" class="icon-button" type="button" aria-label="Item-Card schließen" title="Schließen">
+              <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </header>
+          <div class="item-card-body">
+            <div id="card-image-wrapper" class="card-image-wrapper" hidden>
+              <img id="card-image" alt="">
+            </div>
+            <p id="card-no-image" class="card-empty">Kein Bild hinterlegt.</p>
+            <dl class="item-card-details">
+              <div><dt>Ebene</dt><dd id="card-level"></dd></div>
+              <div><dt>Übergeordnet</dt><dd id="card-parent"></dd></div>
+              <div><dt>Direkte Unterpunkte</dt><dd id="card-children"></dd></div>
+              <div><dt>Hintergrund</dt><dd class="card-color-value"><span id="card-color-swatch"></span><span id="card-color"></span></dd></div>
+              <div><dt>Link</dt><dd><a id="card-link" target="_blank" rel="noopener noreferrer"></a><span id="card-no-link">Kein Link hinterlegt.</span></dd></div>
+            </dl>
+            <details class="card-technical">
+              <summary>Technische Details</summary>
+              <dl class="item-card-details">
+                <div><dt>Position</dt><dd id="card-position"></dd></div>
+                <div><dt>Größe</dt><dd id="card-size"></dd></div>
+                <div><dt>Ausrichtung</dt><dd id="card-side"></dd></div>
+                <div><dt>Textfarbe</dt><dd id="card-text-color"></dd></div>
+              </dl>
+            </details>
+          </div>
+          <footer class="item-card-actions">
+            <button id="card-edit" class="button button-primary" type="button">Bearbeiten</button>
+            <button id="card-image-action" class="button button-secondary" type="button">Bild</button>
+            <button id="card-link-action" class="button button-secondary" type="button">Link</button>
+          </footer>
+        </aside>
         <div class="canvas-hint" aria-hidden="true">Ziehen zum Verschieben <span>·</span> Mausrad oder zwei Finger zum Zoomen</div>
         <div class="zoom-controls" aria-label="Zoom-Steuerung">
           <button id="zoom-out" class="icon-button" type="button" aria-label="Verkleinern" title="Verkleinern">

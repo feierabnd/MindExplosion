@@ -463,6 +463,170 @@ textarea:focus-visible,
   font-weight: 500;
 }
 
+.item-card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, calc(100% - 32px));
+  max-height: calc(100% - 92px);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(10px);
+}
+
+.item-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.item-card-header > div {
+  min-width: 0;
+}
+
+.item-card-header h2 {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: #1e293b;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.item-card-kicker {
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.item-card-body {
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+.card-image-wrapper {
+  margin-bottom: 12px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.card-image-wrapper img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.card-empty {
+  margin: 0 0 12px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.item-card-details {
+  margin: 0;
+}
+
+.item-card-details > div {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.item-card-details > div:last-child {
+  border-bottom: 0;
+}
+
+.item-card-details dt {
+  color: #94a3b8;
+}
+
+.item-card-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #334155;
+  text-align: right;
+}
+
+.card-color-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+#card-color-swatch {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  border-radius: 4px;
+}
+
+#card-link {
+  color: var(--accent);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+#card-link:hover {
+  text-decoration: underline;
+}
+
+#card-no-link {
+  color: #94a3b8;
+}
+
+.card-technical {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.card-technical summary {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.card-technical .item-card-details {
+  margin-top: 6px;
+}
+
+.item-card-actions {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-top: 1px solid var(--border);
+}
+
+.item-card-actions .button {
+  flex: 1;
+  padding-inline: 8px;
+  font-size: 11px;
+}
+
 .canvas-hint {
   position: absolute;
   bottom: 18px;
@@ -1243,6 +1407,23 @@ kbd {
     display: none;
   }
 
+  .item-card {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: calc(100% - 76px);
+    border-radius: 14px;
+  }
+
+  .item-card-details > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .item-card-actions {
+    flex-wrap: wrap;
+  }
+
   .canvas-hint {
     display: none;
   }
@@ -1386,6 +1567,44 @@ kbd {
             <div id="nodes-layer" class="nodes-layer"></div>
           </div>
         </div>
+        <aside id="item-card" class="item-card" role="dialog" aria-modal="false" aria-labelledby="card-title" hidden>
+          <header class="item-card-header">
+            <div>
+              <span class="item-card-kicker">Item-Details</span>
+              <h2 id="card-title"></h2>
+            </div>
+            <button id="close-item-card" class="icon-button" type="button" aria-label="Item-Card schließen" title="Schließen">
+              <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </header>
+          <div class="item-card-body">
+            <div id="card-image-wrapper" class="card-image-wrapper" hidden>
+              <img id="card-image" alt="">
+            </div>
+            <p id="card-no-image" class="card-empty">Kein Bild hinterlegt.</p>
+            <dl class="item-card-details">
+              <div><dt>Ebene</dt><dd id="card-level"></dd></div>
+              <div><dt>Übergeordnet</dt><dd id="card-parent"></dd></div>
+              <div><dt>Direkte Unterpunkte</dt><dd id="card-children"></dd></div>
+              <div><dt>Hintergrund</dt><dd class="card-color-value"><span id="card-color-swatch"></span><span id="card-color"></span></dd></div>
+              <div><dt>Link</dt><dd><a id="card-link" target="_blank" rel="noopener noreferrer"></a><span id="card-no-link">Kein Link hinterlegt.</span></dd></div>
+            </dl>
+            <details class="card-technical">
+              <summary>Technische Details</summary>
+              <dl class="item-card-details">
+                <div><dt>Position</dt><dd id="card-position"></dd></div>
+                <div><dt>Größe</dt><dd id="card-size"></dd></div>
+                <div><dt>Ausrichtung</dt><dd id="card-side"></dd></div>
+                <div><dt>Textfarbe</dt><dd id="card-text-color"></dd></div>
+              </dl>
+            </details>
+          </div>
+          <footer class="item-card-actions">
+            <button id="card-edit" class="button button-primary" type="button">Bearbeiten</button>
+            <button id="card-image-action" class="button button-secondary" type="button">Bild</button>
+            <button id="card-link-action" class="button button-secondary" type="button">Link</button>
+          </footer>
+        </aside>
         <div class="canvas-hint" aria-hidden="true">Ziehen zum Verschieben <span>·</span> Mausrad oder zwei Finger zum Zoomen</div>
         <div class="zoom-controls" aria-label="Zoom-Steuerung">
           <button id="zoom-out" class="icon-button" type="button" aria-label="Verkleinern" title="Verkleinern">
@@ -2104,6 +2323,26 @@ kbd {
     mapTitle: byId('map-title'),
     fileName: byId('file-name'),
     nodeLabel: byId('node-label'),
+    itemCard: byId('item-card'),
+    closeItemCard: byId('close-item-card'),
+    cardTitle: byId('card-title'),
+    cardImageWrapper: byId('card-image-wrapper'),
+    cardImage: byId('card-image'),
+    cardNoImage: byId('card-no-image'),
+    cardLevel: byId('card-level'),
+    cardParent: byId('card-parent'),
+    cardChildren: byId('card-children'),
+    cardColorSwatch: byId('card-color-swatch'),
+    cardColor: byId('card-color'),
+    cardLink: byId('card-link'),
+    cardNoLink: byId('card-no-link'),
+    cardPosition: byId('card-position'),
+    cardSize: byId('card-size'),
+    cardSide: byId('card-side'),
+    cardTextColor: byId('card-text-color'),
+    cardEdit: byId('card-edit'),
+    cardImageAction: byId('card-image-action'),
+    cardLinkAction: byId('card-link-action'),
     selectionDepth: byId('selection-depth'),
     nodeCount: byId('node-count'),
     saveStatus: document.querySelector('.save-status'),
@@ -2366,6 +2605,7 @@ kbd {
     ui.addSibling.disabled = disabled;
     ui.deleteNode.disabled = disabled || model.nodes.length === 1;
     renderMedia(node);
+    renderItemCard();
     if (!node) {
       ui.selectionDepth.textContent = 'Keine Auswahl';
       if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = '';
@@ -2401,6 +2641,63 @@ kbd {
     if (hasImage) ui.imagePreviewImage.src = node.image;
     else ui.imagePreviewImage.removeAttribute('src');
     if (document.activeElement !== ui.itemLink) ui.itemLink.value = hasLink ? node.link : '';
+  }
+
+  function closeItemCard() {
+    ui.itemCard.hidden = true;
+  }
+
+  function openItemCard(id) {
+    if (!Model.getNode(model, id)) return;
+    selectNode(id);
+    ui.itemCard.hidden = false;
+    renderItemCard();
+  }
+
+  function renderItemCard() {
+    if (ui.itemCard.hidden) return;
+    const node = Model.getNode(model, selectedId);
+    if (!node) {
+      closeItemCard();
+      return;
+    }
+    const parent = node.parentId ? Model.getNode(model, node.parentId) : null;
+    const children = Model.getChildren(model, node.id);
+    const depth = Model.getDepth(model, node.id);
+    ui.cardTitle.textContent = node.label || 'Idee ohne Text';
+    ui.cardImageWrapper.hidden = !node.image;
+    ui.cardNoImage.hidden = Boolean(node.image);
+    if (node.image) {
+      ui.cardImage.src = node.image;
+      ui.cardImage.alt = node.label || 'Item-Bild';
+    } else {
+      ui.cardImage.removeAttribute('src');
+      ui.cardImage.alt = '';
+    }
+    ui.cardLevel.textContent = depth === 0 ? 'Ebene 1 · Hauptthema' : 'Ebene ' + (depth + 1);
+    ui.cardParent.textContent = parent ? parent.label || 'Idee ohne Text' : '—';
+    ui.cardChildren.textContent = String(children.length);
+    ui.cardColorSwatch.style.backgroundColor = node.color;
+    ui.cardColor.textContent = node.color;
+    ui.cardLink.hidden = !node.link;
+    ui.cardNoLink.hidden = Boolean(node.link);
+    if (node.link) {
+      ui.cardLink.href = node.link;
+      ui.cardLink.textContent = node.link;
+    } else {
+      ui.cardLink.removeAttribute('href');
+      ui.cardLink.textContent = '';
+    }
+    ui.cardPosition.textContent = 'X ' + Math.round(node.x) + ', Y ' + Math.round(node.y);
+    ui.cardSize.textContent = node.width + ' × ' + node.height + ' px';
+    ui.cardSide.textContent = node.side === 1 ? 'Rechts' : node.side === -1 ? 'Links' : 'Zentriert';
+    ui.cardTextColor.textContent = node.textColor;
+  }
+
+  function editSelectedItem() {
+    closeItemCard();
+    ui.nodeLabel.focus();
+    ui.nodeLabel.select();
   }
 
   function updateStats() {
@@ -2529,6 +2826,7 @@ kbd {
     if (!window.confirm('Eine neue Mindmap beginnen? Die aktuelle Karte bleibt über „Rückgängig“ erreichbar.')) return;
     const next = Model.createEmptyModel(createId());
     commit(next, next.nodes[0].id, { fit: true, focusLabel: true });
+    closeItemCard();
   }
 
   function autoLayout() {
@@ -2576,6 +2874,7 @@ kbd {
       const parsed = await Model.parseDrawio(xml);
       const imported = Model.setFileName(parsed, file.name);
       commit(imported, imported.nodes[0].id, { fit: true });
+      closeItemCard();
       showToast('draw.io-Datei geöffnet.');
     } catch (error) {
       setSaveStatus('Datei konnte nicht geöffnet werden', 'error');
@@ -2751,6 +3050,7 @@ kbd {
     if (!drag.moved) {
       pushHistory(drag.snapshot);
       drag.moved = true;
+      closeItemCard();
     }
     const id = drag.id;
     model = Model.updateNode(model, id, {
@@ -2776,7 +3076,10 @@ kbd {
 
   function onNodePointerUp(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.moved) scheduleSave();
+    if (drag.moved) {
+      suppressClickUntil = Date.now() + 250;
+      scheduleSave();
+    }
     cancelNodeDrag();
   }
 
@@ -2789,6 +3092,9 @@ kbd {
   }
 
   function onViewportPointerDown(event) {
+    if (!pinch && touchPointers.size <= 1 && event.button === 0 && !event.target.closest('.mind-node')) {
+      closeItemCard();
+    }
     if (pinch || touchPointers.size > 1 || event.button !== 0 || event.target.closest('.mind-node')) return;
     pan = {
       pointerId: event.pointerId,
@@ -2916,6 +3222,11 @@ kbd {
       exportMap();
       return;
     }
+    if (key === 'escape' && !ui.itemCard.hidden && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      closeItemCard();
+      return;
+    }
     if (isEditable(event.target)) return;
     if (modifier && key === 'z') {
       event.preventDefault();
@@ -2934,8 +3245,7 @@ kbd {
     }
     if (event.key === 'F2') {
       event.preventDefault();
-      ui.nodeLabel.focus();
-      ui.nodeLabel.select();
+      editSelectedItem();
       return;
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -3030,6 +3340,10 @@ kbd {
     ui.deleteNode.addEventListener('click', deleteSelected);
     ui.footerImage.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
     ui.footerLink.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
+    ui.closeItemCard.addEventListener('click', closeItemCard);
+    ui.cardEdit.addEventListener('click', editSelectedItem);
+    ui.cardImageAction.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
+    ui.cardLinkAction.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
     ui.closeImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
     ui.doneImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
     ui.closeLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
@@ -3059,10 +3373,16 @@ kbd {
     ui.nodesLayer.addEventListener('pointerdown', onNodePointerDown);
     ui.nodesLayer.addEventListener('click', function (event) {
       const indicator = event.target.closest('.node-link-indicator');
-      if (!indicator) return;
+      if (indicator) {
+        event.preventDefault();
+        event.stopPropagation();
+        openItemLink(indicator.dataset.linkId);
+        return;
+      }
+      const element = event.target.closest('.mind-node');
+      if (!element) return;
       event.preventDefault();
-      event.stopPropagation();
-      openItemLink(indicator.dataset.linkId);
+      openItemCard(element.dataset.id);
     });
     ui.nodesLayer.addEventListener('dblclick', function (event) {
       if (event.target.closest('.node-link-indicator')) return;
@@ -3070,8 +3390,7 @@ kbd {
       if (!element) return;
       event.preventDefault();
       selectNode(element.dataset.id);
-      ui.nodeLabel.focus();
-      ui.nodeLabel.select();
+      editSelectedItem();
     });
     ui.nodesLayer.addEventListener('dragstart', function (event) { event.preventDefault(); });
     ui.nodesLayer.addEventListener('keydown', function (event) {

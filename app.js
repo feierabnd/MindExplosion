@@ -13,6 +13,26 @@
     mapTitle: byId('map-title'),
     fileName: byId('file-name'),
     nodeLabel: byId('node-label'),
+    itemCard: byId('item-card'),
+    closeItemCard: byId('close-item-card'),
+    cardTitle: byId('card-title'),
+    cardImageWrapper: byId('card-image-wrapper'),
+    cardImage: byId('card-image'),
+    cardNoImage: byId('card-no-image'),
+    cardLevel: byId('card-level'),
+    cardParent: byId('card-parent'),
+    cardChildren: byId('card-children'),
+    cardColorSwatch: byId('card-color-swatch'),
+    cardColor: byId('card-color'),
+    cardLink: byId('card-link'),
+    cardNoLink: byId('card-no-link'),
+    cardPosition: byId('card-position'),
+    cardSize: byId('card-size'),
+    cardSide: byId('card-side'),
+    cardTextColor: byId('card-text-color'),
+    cardEdit: byId('card-edit'),
+    cardImageAction: byId('card-image-action'),
+    cardLinkAction: byId('card-link-action'),
     selectionDepth: byId('selection-depth'),
     nodeCount: byId('node-count'),
     saveStatus: document.querySelector('.save-status'),
@@ -275,6 +295,7 @@
     ui.addSibling.disabled = disabled;
     ui.deleteNode.disabled = disabled || model.nodes.length === 1;
     renderMedia(node);
+    renderItemCard();
     if (!node) {
       ui.selectionDepth.textContent = 'Keine Auswahl';
       if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = '';
@@ -310,6 +331,63 @@
     if (hasImage) ui.imagePreviewImage.src = node.image;
     else ui.imagePreviewImage.removeAttribute('src');
     if (document.activeElement !== ui.itemLink) ui.itemLink.value = hasLink ? node.link : '';
+  }
+
+  function closeItemCard() {
+    ui.itemCard.hidden = true;
+  }
+
+  function openItemCard(id) {
+    if (!Model.getNode(model, id)) return;
+    selectNode(id);
+    ui.itemCard.hidden = false;
+    renderItemCard();
+  }
+
+  function renderItemCard() {
+    if (ui.itemCard.hidden) return;
+    const node = Model.getNode(model, selectedId);
+    if (!node) {
+      closeItemCard();
+      return;
+    }
+    const parent = node.parentId ? Model.getNode(model, node.parentId) : null;
+    const children = Model.getChildren(model, node.id);
+    const depth = Model.getDepth(model, node.id);
+    ui.cardTitle.textContent = node.label || 'Idee ohne Text';
+    ui.cardImageWrapper.hidden = !node.image;
+    ui.cardNoImage.hidden = Boolean(node.image);
+    if (node.image) {
+      ui.cardImage.src = node.image;
+      ui.cardImage.alt = node.label || 'Item-Bild';
+    } else {
+      ui.cardImage.removeAttribute('src');
+      ui.cardImage.alt = '';
+    }
+    ui.cardLevel.textContent = depth === 0 ? 'Ebene 1 · Hauptthema' : 'Ebene ' + (depth + 1);
+    ui.cardParent.textContent = parent ? parent.label || 'Idee ohne Text' : '—';
+    ui.cardChildren.textContent = String(children.length);
+    ui.cardColorSwatch.style.backgroundColor = node.color;
+    ui.cardColor.textContent = node.color;
+    ui.cardLink.hidden = !node.link;
+    ui.cardNoLink.hidden = Boolean(node.link);
+    if (node.link) {
+      ui.cardLink.href = node.link;
+      ui.cardLink.textContent = node.link;
+    } else {
+      ui.cardLink.removeAttribute('href');
+      ui.cardLink.textContent = '';
+    }
+    ui.cardPosition.textContent = 'X ' + Math.round(node.x) + ', Y ' + Math.round(node.y);
+    ui.cardSize.textContent = node.width + ' × ' + node.height + ' px';
+    ui.cardSide.textContent = node.side === 1 ? 'Rechts' : node.side === -1 ? 'Links' : 'Zentriert';
+    ui.cardTextColor.textContent = node.textColor;
+  }
+
+  function editSelectedItem() {
+    closeItemCard();
+    ui.nodeLabel.focus();
+    ui.nodeLabel.select();
   }
 
   function updateStats() {
@@ -438,6 +516,7 @@
     if (!window.confirm('Eine neue Mindmap beginnen? Die aktuelle Karte bleibt über „Rückgängig“ erreichbar.')) return;
     const next = Model.createEmptyModel(createId());
     commit(next, next.nodes[0].id, { fit: true, focusLabel: true });
+    closeItemCard();
   }
 
   function autoLayout() {
@@ -485,6 +564,7 @@
       const parsed = await Model.parseDrawio(xml);
       const imported = Model.setFileName(parsed, file.name);
       commit(imported, imported.nodes[0].id, { fit: true });
+      closeItemCard();
       showToast('draw.io-Datei geöffnet.');
     } catch (error) {
       setSaveStatus('Datei konnte nicht geöffnet werden', 'error');
@@ -660,6 +740,7 @@
     if (!drag.moved) {
       pushHistory(drag.snapshot);
       drag.moved = true;
+      closeItemCard();
     }
     const id = drag.id;
     model = Model.updateNode(model, id, {
@@ -685,7 +766,10 @@
 
   function onNodePointerUp(event) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.moved) scheduleSave();
+    if (drag.moved) {
+      suppressClickUntil = Date.now() + 250;
+      scheduleSave();
+    }
     cancelNodeDrag();
   }
 
@@ -698,6 +782,9 @@
   }
 
   function onViewportPointerDown(event) {
+    if (!pinch && touchPointers.size <= 1 && event.button === 0 && !event.target.closest('.mind-node')) {
+      closeItemCard();
+    }
     if (pinch || touchPointers.size > 1 || event.button !== 0 || event.target.closest('.mind-node')) return;
     pan = {
       pointerId: event.pointerId,
@@ -825,6 +912,11 @@
       exportMap();
       return;
     }
+    if (key === 'escape' && !ui.itemCard.hidden && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      closeItemCard();
+      return;
+    }
     if (isEditable(event.target)) return;
     if (modifier && key === 'z') {
       event.preventDefault();
@@ -843,8 +935,7 @@
     }
     if (event.key === 'F2') {
       event.preventDefault();
-      ui.nodeLabel.focus();
-      ui.nodeLabel.select();
+      editSelectedItem();
       return;
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -939,6 +1030,10 @@
     ui.deleteNode.addEventListener('click', deleteSelected);
     ui.footerImage.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
     ui.footerLink.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
+    ui.closeItemCard.addEventListener('click', closeItemCard);
+    ui.cardEdit.addEventListener('click', editSelectedItem);
+    ui.cardImageAction.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
+    ui.cardLinkAction.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
     ui.closeImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
     ui.doneImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
     ui.closeLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
@@ -968,10 +1063,16 @@
     ui.nodesLayer.addEventListener('pointerdown', onNodePointerDown);
     ui.nodesLayer.addEventListener('click', function (event) {
       const indicator = event.target.closest('.node-link-indicator');
-      if (!indicator) return;
+      if (indicator) {
+        event.preventDefault();
+        event.stopPropagation();
+        openItemLink(indicator.dataset.linkId);
+        return;
+      }
+      const element = event.target.closest('.mind-node');
+      if (!element) return;
       event.preventDefault();
-      event.stopPropagation();
-      openItemLink(indicator.dataset.linkId);
+      openItemCard(element.dataset.id);
     });
     ui.nodesLayer.addEventListener('dblclick', function (event) {
       if (event.target.closest('.node-link-indicator')) return;
@@ -979,8 +1080,7 @@
       if (!element) return;
       event.preventDefault();
       selectNode(element.dataset.id);
-      ui.nodeLabel.focus();
-      ui.nodeLabel.select();
+      editSelectedItem();
     });
     ui.nodesLayer.addEventListener('dragstart', function (event) { event.preventDefault(); });
     ui.nodesLayer.addEventListener('keydown', function (event) {

@@ -58,6 +58,16 @@ test('items provide footer-launched image and safe link editors', () => {
   assert.match(app, /className = 'node-image'/);
 });
 
+test('clicking an item opens a card with all item details', () => {
+  for (const id of ['item-card', 'card-title', 'card-level', 'card-parent', 'card-children', 'card-color', 'card-image', 'card-link', 'card-position', 'card-size', 'card-side', 'card-text-color']) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(app, /openItemCard\(element\.dataset\.id\)/);
+  assert.match(app, /function renderItemCard\(\)/);
+  assert.match(app, /function editSelectedItem\(\)/);
+  assert.match(app, /suppressClickUntil = Date\.now\(\) \+ 250/);
+});
+
 test('viewport supports wheel and two-finger pinch zoom', () => {
   assert.match(html, /Mausrad oder zwei Finger zum Zoomen/);
   assert.match(app, /const touchPointers = new Map\(\)/);
@@ -71,7 +81,7 @@ test('viewport supports wheel and two-finger pinch zoom', () => {
 test('settings provide fixed level colors instead of per-node color swatches', () => {
   assert.match(html, /id="settings-dialog"/);
   assert.match(html, /id="level-color-settings"/);
-  assert.doesNotMatch(html, /color-swatch/);
+  assert.doesNotMatch(html, /class="color-swatch"/);
   assert.match(app, /input\.type = 'color'/);
   assert.match(app, /Model\.updateLevelColors\(model, colors\)/);
 });

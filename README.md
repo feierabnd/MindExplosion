@@ -21,6 +21,7 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Ideen als Unterpunkte oder auf gleicher Ebene anlegen
 - Bezeichnungen bearbeiten
 - Bilder und klickbare Links pro Item
+- Item-Card mit allen Details bei einem normalen Klick
 - Aktueller Dateiname in der oberen Leiste, auch auf dem Handy
 - Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
 - Automatisch passende Text- und Rahmenfarben
@@ -32,6 +33,17 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Import und Export von `.drawio`- und `.xml`-Dateien
 - Import unkomprimierter und komprimierter draw.io-Diagramme in Browsern mit `DecompressionStream`
 - Responsive Oberfläche für Desktop und kleine Bildschirme
+
+## Item-Card
+
+Ein normaler Klick auf ein Item öffnet eine schwebende **Item-Card** mit:
+
+- Bezeichnung, Ebene, übergeordnetem Item und Anzahl direkter Unterpunkte
+- Hintergrundfarbe, Bild und klickbarem Link
+- aufklappbaren technischen Details zu Position, Größe, Ausrichtung und Textfarbe
+- Aktionen zum Bearbeiten sowie zum Öffnen der Bild- und Link-Editoren
+
+Die Karte schließt sich über **Schließen**, **Escape** oder einen Klick auf die leere Arbeitsfläche. Beim Ziehen eines Items öffnet sie sich nicht und schließt sich bei bereits geöffneter Anzeige. Ein Doppelklick schließt die Karte und öffnet direkt die Bearbeitungszeile.
 
 ## Bilder und Links
 
