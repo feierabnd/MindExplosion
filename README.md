@@ -1,14 +1,20 @@
 # MindExplosion
 
-MindExplosion ist ein portables Mindmap-Tool für den Browser. Es benötigt kein Konto, keinen Server, kein Build und keine externen Bibliotheken. Mindmaps werden im offenen draw.io-Format gespeichert und können in diagrams.net weiterbearbeitet werden.
+MindExplosion ist ein portables Mindmap-Tool für den Browser. Es benötigt kein Konto, keinen Server und keine externen Bibliotheken. Mindmaps werden im offenen draw.io-Format gespeichert und können in diagrams.net weiterbearbeitet werden.
 
 ## Starten
 
-1. Den gesamten Projektordner auf einen beliebigen Datenträger kopieren.
-2. `index.html` in einem aktuellen Browser öffnen.
+### Einzeldatei für Desktop und Handy
+
+1. Die Datei **`MindExplosion.html`** herunterladen.
+2. Die Datei auf dem Gerät speichern und mit einem aktuellen Browser öffnen.
 3. Direkt mit der Beispiel-Mindmap arbeiten.
 
-Die Dateien `index.html`, `styles.css`, `model.js` und `app.js` müssen zusammen im selben Ordner bleiben. Es werden keine Netzwerkressourcen geladen.
+Diese eine Datei enthält bereits das komplette CSS und JavaScript. Es werden keine weiteren Dateien und keine Netzwerkressourcen benötigt. Auf dem Handy kann das Öffnen über den Dateimanager erfolgen; manche mobilen Browser schränken lokale HTML-Dateien jedoch ein.
+
+### Entwicklungsversion
+
+Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müssen `index.html`, `styles.css`, `model.js` und `app.js` zusammen im selben Ordner bleiben. Wer nur `index.html` ohne diese Dateien öffnet, sieht eine unformatierte Seite ohne Funktion.
 
 ## Funktionen
 
@@ -43,6 +49,17 @@ Die lokale Autospeicherung nutzt den `localStorage` des Browsers und serialisier
 
 Über **Speichern** wird eine `.drawio`-Datei heruntergeladen. Diese Datei ist die portable Sicherungskopie und kann in diagrams.net geöffnet werden. Über **Öffnen** lassen sich eigene Exporte sowie vorhandene draw.io-Dateien importieren. Bei komplexen freiformigen Diagrammen wird eine Baumstruktur aus den vorhandenen Knoten-Kanten-Beziehungen übernommen.
 
+## Entwicklung
+
+Die Oberfläche und das Verhalten liegen in `index.html`, `styles.css`, `model.js` und `app.js`. Nach Änderungen wird die eigenständige Datei ohne zusätzliche Pakete neu erzeugt:
+
+```bash
+node build.js
+node build.js --check
+```
+
+`MindExplosion.html` ist eine generierte Datei und sollte nicht direkt bearbeitet werden.
+
 ## Tests
 
 Für die Tests wird nur Node.js benötigt; es gibt keine Paketabhängigkeiten.
@@ -50,17 +67,21 @@ Für die Tests wird nur Node.js benötigt; es gibt keine Paketabhängigkeiten.
 ```bash
 node --check app.js
 node --check model.js
+node --check build.js
+node build.js --check
 node --test tests/*.test.js
 ```
 
-Die Tests decken das Datenmodell, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten sowie die lokalen HTML-/Script-Referenzen ab.
+Die Tests decken das Datenmodell, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten, lokale HTML-/Script-Referenzen sowie die eigenständige HTML-Datei ab.
 
 ## Projektstruktur
 
 ```text
-index.html          Oberfläche
+MindExplosion.html  Generierte Einzeldatei für die direkte Nutzung
+index.html          HTML-Quellvorlage
 styles.css          Responsives Design
 model.js            Datenmodell, Layout und draw.io-Konvertierung
 app.js              Interaktionen und lokale Speicherung
+build.js            Erzeugt die eigenständige HTML-Datei
 tests/              Node-Tests ohne externe Abhängigkeiten
 ```

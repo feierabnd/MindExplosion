@@ -25,5 +25,8 @@ jobs:
         run: |
           node --check app.js
           node --check model.js
+          node --check build.js
+      - name: Check standalone build
+        run: node build.js --check
       - name: Run tests
         run: node --test tests/*.test.js
