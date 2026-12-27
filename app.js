@@ -11,6 +11,7 @@
     edges: byId('edges'),
     nodesLayer: byId('nodes-layer'),
     mapTitle: byId('map-title'),
+    fileName: byId('file-name'),
     nodeLabel: byId('node-label'),
     selectionDepth: byId('selection-depth'),
     nodeCount: byId('node-count'),
@@ -246,10 +247,17 @@
     ui.nodeCount.textContent = count + (count === 1 ? ' Idee' : ' Ideen');
   }
 
+  function renderFileName() {
+    const fileName = model.fileName || slugify(model.title) + '.drawio';
+    ui.fileName.textContent = fileName;
+    ui.fileName.title = fileName;
+  }
+
   function renderAll() {
     if (!model.nodes.length) return;
     if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0].id;
     if (document.activeElement !== ui.mapTitle) ui.mapTitle.value = model.title;
+    renderFileName();
     document.title = model.title + ' – MindExplosion';
     renderCanvas();
     renderInspector();
@@ -381,17 +389,18 @@
   function exportMap() {
     try {
       const xml = Model.serializeDrawio(model);
+      const fileName = model.fileName || slugify(model.title) + '.drawio';
       const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = slugify(model.title) + '.drawio';
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 0);
       saveLocal();
-      showToast('Mindmap als .drawio-Datei exportiert.');
+      showToast(fileName + ' exportiert.');
     } catch (error) {
       showToast('Export fehlgeschlagen: ' + error.message, true);
     }
@@ -403,7 +412,8 @@
     setSaveStatus('Datei wird geöffnet …', 'saving');
     try {
       const xml = await file.text();
-      const imported = await Model.parseDrawio(xml);
+      const parsed = await Model.parseDrawio(xml);
+      const imported = Model.setFileName(parsed, file.name);
       commit(imported, imported.nodes[0].id, { fit: true });
       showToast('draw.io-Datei geöffnet.');
     } catch (error) {
@@ -675,6 +685,8 @@
     ui.mapTitle.addEventListener('focus', function () { editSnapshots.title = clone(model); });
     ui.mapTitle.addEventListener('input', function () {
       model = Model.setTitle(model, ui.mapTitle.value);
+      model = Model.setFileName(model, slugify(model.title) + '.drawio');
+      renderFileName();
       document.title = model.title + ' – MindExplosion';
       scheduleSave();
     });

@@ -35,8 +35,10 @@ test('every icon reference has a local symbol', () => {
 
 test('the app provides draw.io import, export and local persistence', () => {
   assert.match(html, /accept="\.drawio,\.xml/);
+  assert.match(html, /id="file-name"/);
   assert.match(app, /localStorage\.setItem\(STORAGE_KEY, Model\.serializeDrawio\(model\)\)/);
-  assert.match(app, /link\.download = slugify\(model\.title\) \+ '\.drawio'/);
+  assert.match(app, /link\.download = fileName/);
+  assert.match(app, /Model\.setFileName\(parsed, file\.name\)/);
   assert.match(app, /Model\.parseDrawio\(xml\)/);
 });
 

@@ -47,16 +47,18 @@ test('level color settings apply to existing and new nodes and survive draw.io r
   assert.equal(modelApi.getNode(imported, 'new-child').color, modelApi.getNode(withChild, 'new-child').color);
 });
 
-test('draw.io export and import preserve titles, labels, links and relative positions', async () => {
-  const model = modelApi.createDemoModel();
+test('draw.io export and import preserve titles, file names, labels, links and relative positions', async () => {
+  const model = modelApi.setFileName(modelApi.createDemoModel(), 'Produkt & Forschung.drawio');
   model.title = 'Produkt & Forschung <2026>';
   const xml = modelApi.serializeDrawio(model);
   assert.match(xml, /<mxfile[^>]*>/);
   assert.match(xml, /<mxGraphModel[^>]*>/);
   assert.match(xml, /Produkt &amp; Forschung &lt;2026&gt;/);
+  assert.match(xml, /mindmapFileName="Produkt &amp; Forschung.drawio"/);
 
   const imported = await modelApi.parseDrawio(xml);
   assert.equal(imported.title, model.title);
+  assert.equal(imported.fileName, 'Produkt & Forschung.drawio');
   assert.equal(imported.nodes.length, model.nodes.length);
   for (const node of model.nodes) {
     const copy = modelApi.getNode(imported, node.id);
@@ -121,9 +123,10 @@ test('compressed draw.io diagrams can be imported', async () => {
   const xml = modelApi.serializeDrawio(model);
   const graph = xml.match(/<mxGraphModel\b[\s\S]*?<\/mxGraphModel>/)[0];
   const compressed = deflateRawSync(Buffer.from(encodeURIComponent(graph), 'utf8')).toString('base64');
-  const wrapped = `<mxfile><diagram name="Komprimiert">${compressed}</diagram></mxfile>`;
+  const wrapped = `<mxfile><diagram name="Komprimiert" mindmapFileName="komprimiert.drawio">${compressed}</diagram></mxfile>`;
   const imported = await modelApi.parseDrawio(wrapped);
   assert.equal(imported.title, 'Komprimiert');
+  assert.equal(imported.fileName, 'komprimiert.drawio');
   assert.equal(imported.nodes.length, model.nodes.length);
   assert.equal(modelApi.getNode(imported, 'details').parentId, 'ideas');
 });

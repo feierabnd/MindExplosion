@@ -84,6 +84,7 @@
     const rootId = id || 'root';
     const model = {
       title: 'Meine Mindmap',
+      fileName: 'meine-mindmap.drawio',
       nodes: [createNode(rootId, 'Zentrale Idee', { width: 200, height: 76 })],
       settings: { levelColors: DEFAULT_LEVEL_COLORS.slice() }
     };
@@ -186,6 +187,15 @@
 
   function setTitle(model, title) {
     return Object.assign({}, model, { title: String(title), nodes: model.nodes.slice() });
+  }
+
+  function normalizeFileName(fileName) {
+    const baseName = String(fileName || 'mindmap.drawio').split(/[\\/]/).pop().slice(0, 255);
+    return baseName || 'mindmap.drawio';
+  }
+
+  function setFileName(model, fileName) {
+    return Object.assign({}, model, { fileName: normalizeFileName(fileName) });
   }
 
   function updateLevelColors(model, colors) {
@@ -340,7 +350,7 @@
 
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<mxfile host="app.diagrams.net" agent="MindExplosion" version="1.0" type="device">\n' +
-      '  <diagram id="mindmap" name="' + escapeXml(model.title) + '">\n' +
+      '  <diagram id="mindmap" name="' + escapeXml(model.title) + '" mindmapFileName="' + escapeXml(normalizeFileName(model.fileName)) + '">\n' +
       '    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" mindmapLevelColors="' + escapeXml(getLevelColors(model).join(',')) + '">\n' +
       '      <root>\n        ' + cells.join('\n        ') + '\n      </root>\n' +
       '    </mxGraphModel>\n' +
@@ -404,6 +414,7 @@
     if (!nodes.length) throw error('INVALID_DRAWIO', 'Die Datei enthält keine importierbaren Knoten.');
     const model = {
       title: diagramAttributes.name || 'Importierte Mindmap',
+      fileName: normalizeFileName(diagramAttributes.mindmapFileName),
       nodes,
       settings: { levelColors }
     };
@@ -459,6 +470,7 @@
       const inflated = await inflateDiagram(diagramMatch[2].trim());
       const model = parseDrawioXml(inflated);
       if (attributes.name) model.title = attributes.name;
+      if (attributes.mindmapFileName) model.fileName = normalizeFileName(attributes.mindmapFileName);
       return model;
     }
     throw error('INVALID_DRAWIO', 'Die Datei enthält kein gültiges draw.io-Diagramm.');
@@ -482,6 +494,7 @@
     parseDrawio,
     removeNode,
     serializeDrawio,
+    setFileName,
     setTitle,
     updateLevelColors,
     updateNode

@@ -20,6 +20,7 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 
 - Ideen als Unterpunkte oder auf gleicher Ebene anlegen
 - Bezeichnungen bearbeiten
+- Aktueller Dateiname in der oberen Leiste, auch auf dem Handy
 - Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
 - Automatisch passende Text- und Rahmenfarben
 - Knoten verschieben, Arbeitsfläche verschieben und zoomen

@@ -143,6 +143,18 @@ textarea:focus-visible,
   text-transform: uppercase;
 }
 
+.file-name {
+  display: block;
+  margin-bottom: 2px;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .document-title input {
   width: 100%;
   padding: 2px 4px;
@@ -885,6 +897,13 @@ kbd {
   }
 
   .document-title {
+    display: flex;
+    max-width: none;
+    padding-left: 12px;
+  }
+
+  .document-kicker,
+  .document-title input {
     display: none;
   }
 
@@ -913,9 +932,17 @@ kbd {
 
 @media (max-width: 620px) {
   .topbar {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px;
     padding: 9px 10px;
+  }
+
+  .document-title {
+    padding-left: 8px;
+  }
+
+  .file-name {
+    font-size: 10px;
   }
 
   .brand-mark {
@@ -1098,7 +1125,8 @@ kbd {
         <span>MindExplosion</span>
       </div>
       <div class="document-title">
-        <span class="document-kicker">Mindmap</span>
+        <span class="document-kicker">Dateiname</span>
+        <span id="file-name" class="file-name">meine-mindmap.drawio</span>
         <input id="map-title" type="text" value="Meine Mindmap" maxlength="120" aria-label="Name der Mindmap">
       </div>
       <div class="toolbar" role="toolbar" aria-label="Mindmap-Aktionen">
@@ -1317,6 +1345,7 @@ kbd {
     const rootId = id || 'root';
     const model = {
       title: 'Meine Mindmap',
+      fileName: 'meine-mindmap.drawio',
       nodes: [createNode(rootId, 'Zentrale Idee', { width: 200, height: 76 })],
       settings: { levelColors: DEFAULT_LEVEL_COLORS.slice() }
     };
@@ -1419,6 +1448,15 @@ kbd {
 
   function setTitle(model, title) {
     return Object.assign({}, model, { title: String(title), nodes: model.nodes.slice() });
+  }
+
+  function normalizeFileName(fileName) {
+    const baseName = String(fileName || 'mindmap.drawio').split(/[\\/]/).pop().slice(0, 255);
+    return baseName || 'mindmap.drawio';
+  }
+
+  function setFileName(model, fileName) {
+    return Object.assign({}, model, { fileName: normalizeFileName(fileName) });
   }
 
   function updateLevelColors(model, colors) {
@@ -1573,7 +1611,7 @@ kbd {
 
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<mxfile host="app.diagrams.net" agent="MindExplosion" version="1.0" type="device">\n' +
-      '  <diagram id="mindmap" name="' + escapeXml(model.title) + '">\n' +
+      '  <diagram id="mindmap" name="' + escapeXml(model.title) + '" mindmapFileName="' + escapeXml(normalizeFileName(model.fileName)) + '">\n' +
       '    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" mindmapLevelColors="' + escapeXml(getLevelColors(model).join(',')) + '">\n' +
       '      <root>\n        ' + cells.join('\n        ') + '\n      </root>\n' +
       '    </mxGraphModel>\n' +
@@ -1637,6 +1675,7 @@ kbd {
     if (!nodes.length) throw error('INVALID_DRAWIO', 'Die Datei enthält keine importierbaren Knoten.');
     const model = {
       title: diagramAttributes.name || 'Importierte Mindmap',
+      fileName: normalizeFileName(diagramAttributes.mindmapFileName),
       nodes,
       settings: { levelColors }
     };
@@ -1692,6 +1731,7 @@ kbd {
       const inflated = await inflateDiagram(diagramMatch[2].trim());
       const model = parseDrawioXml(inflated);
       if (attributes.name) model.title = attributes.name;
+      if (attributes.mindmapFileName) model.fileName = normalizeFileName(attributes.mindmapFileName);
       return model;
     }
     throw error('INVALID_DRAWIO', 'Die Datei enthält kein gültiges draw.io-Diagramm.');
@@ -1715,6 +1755,7 @@ kbd {
     parseDrawio,
     removeNode,
     serializeDrawio,
+    setFileName,
     setTitle,
     updateLevelColors,
     updateNode
@@ -1736,6 +1777,7 @@ kbd {
     edges: byId('edges'),
     nodesLayer: byId('nodes-layer'),
     mapTitle: byId('map-title'),
+    fileName: byId('file-name'),
     nodeLabel: byId('node-label'),
     selectionDepth: byId('selection-depth'),
     nodeCount: byId('node-count'),
@@ -1971,10 +2013,17 @@ kbd {
     ui.nodeCount.textContent = count + (count === 1 ? ' Idee' : ' Ideen');
   }
 
+  function renderFileName() {
+    const fileName = model.fileName || slugify(model.title) + '.drawio';
+    ui.fileName.textContent = fileName;
+    ui.fileName.title = fileName;
+  }
+
   function renderAll() {
     if (!model.nodes.length) return;
     if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0].id;
     if (document.activeElement !== ui.mapTitle) ui.mapTitle.value = model.title;
+    renderFileName();
     document.title = model.title + ' – MindExplosion';
     renderCanvas();
     renderInspector();
@@ -2106,17 +2155,18 @@ kbd {
   function exportMap() {
     try {
       const xml = Model.serializeDrawio(model);
+      const fileName = model.fileName || slugify(model.title) + '.drawio';
       const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = slugify(model.title) + '.drawio';
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 0);
       saveLocal();
-      showToast('Mindmap als .drawio-Datei exportiert.');
+      showToast(fileName + ' exportiert.');
     } catch (error) {
       showToast('Export fehlgeschlagen: ' + error.message, true);
     }
@@ -2128,7 +2178,8 @@ kbd {
     setSaveStatus('Datei wird geöffnet …', 'saving');
     try {
       const xml = await file.text();
-      const imported = await Model.parseDrawio(xml);
+      const parsed = await Model.parseDrawio(xml);
+      const imported = Model.setFileName(parsed, file.name);
       commit(imported, imported.nodes[0].id, { fit: true });
       showToast('draw.io-Datei geöffnet.');
     } catch (error) {
@@ -2400,6 +2451,8 @@ kbd {
     ui.mapTitle.addEventListener('focus', function () { editSnapshots.title = clone(model); });
     ui.mapTitle.addEventListener('input', function () {
       model = Model.setTitle(model, ui.mapTitle.value);
+      model = Model.setFileName(model, slugify(model.title) + '.drawio');
+      renderFileName();
       document.title = model.title + ' – MindExplosion';
       scheduleSave();
     });
