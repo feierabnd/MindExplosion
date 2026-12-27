@@ -39,3 +39,11 @@ test('the app provides draw.io import, export and local persistence', () => {
   assert.match(app, /link\.download = slugify\(model\.title\) \+ '\.drawio'/);
   assert.match(app, /Model\.parseDrawio\(xml\)/);
 });
+
+test('settings provide fixed level colors instead of per-node color swatches', () => {
+  assert.match(html, /id="settings-dialog"/);
+  assert.match(html, /id="level-color-settings"/);
+  assert.doesNotMatch(html, /color-swatch/);
+  assert.match(app, /input\.type = 'color'/);
+  assert.match(app, /Model\.updateLevelColors\(model, colors\)/);
+});

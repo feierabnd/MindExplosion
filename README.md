@@ -19,7 +19,9 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 ## Funktionen
 
 - Ideen als Unterpunkte oder auf gleicher Ebene anlegen
-- Bezeichnungen und Farben bearbeiten
+- Bezeichnungen bearbeiten
+- Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
+- Automatisch passende Text- und Rahmenfarben
 - Knoten verschieben, Arbeitsfläche verschieben und zoomen
 - Automatisches Anordnen der Hauptzweige links und rechts
 - Rückgängig und Wiederholen
@@ -27,6 +29,18 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Import und Export von `.drawio`- und `.xml`-Dateien
 - Import unkomprimierter und komprimierter draw.io-Diagramme in Browsern mit `DecompressionStream`
 - Responsive Oberfläche für Desktop und kleine Bildschirme
+
+## Einstellungen
+
+Das Zahnrad in der Kopfzeile öffnet das Einstellungsmenü. Die erste Einstellung ist **„Hintergrundfarbe der Elemente“**:
+
+- **Ebene 1** legt die Farbe des Hauptthemas fest.
+- Jede weitere vorhandene Ebene erhält eine eigene Farbe und einen eigenen Farbwähler.
+- Alle Elemente derselben Ebene verwenden immer dieselbe Farbe; individuelle Knotenfarben gibt es nicht mehr.
+- Text- und Rahmenfarben werden anhand der gewählten Hintergrundfarbe automatisch angepasst.
+- **Übernehmen** wendet die Auswahl an, **Abbrechen** verwirft sie und **Standardfarben** stellt die Vorlage wieder her.
+
+Die Ebenening wird zusammen mit der Mindmap lokal und in der exportierten draw.io-Datei gespeichert.
 
 ## Tastenkürzel
 
@@ -72,7 +86,7 @@ node build.js --check
 node --test tests/*.test.js
 ```
 
-Die Tests decken das Datenmodell, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten, lokale HTML-/Script-Referenzen sowie die eigenständige HTML-Datei ab.
+Die Tests decken das Datenmodell, die festen Ebenenfarben, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten, lokale HTML-/Script-Referenzen, das Einstellungsmenü sowie die eigenständige HTML-Datei ab.
 
 ## Projektstruktur
 

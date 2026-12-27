@@ -4,13 +4,6 @@
   const Model = window.MindmapModel;
   const STORAGE_KEY = 'mindexplosion:drawio';
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const NODE_COLORS = [
-    { color: '#e0e7ff', textColor: '#172033', strokeColor: '#818cf8' },
-    { color: '#dcfce7', textColor: '#172033', strokeColor: '#4ade80' },
-    { color: '#fef3c7', textColor: '#172033', strokeColor: '#fbbf24' },
-    { color: '#fce7f3', textColor: '#172033', strokeColor: '#f472b6' },
-    { color: '#cffafe', textColor: '#172033', strokeColor: '#22d3ee' }
-  ];
   const byId = function (id) { return document.getElementById(id); };
   const ui = {
     viewport: byId('viewport'),
@@ -31,14 +24,21 @@
     undo: byId('undo'),
     redo: byId('redo'),
     autoLayout: byId('auto-layout'),
+    openSettings: byId('open-settings'),
+    inspectorSettings: byId('inspector-settings'),
+    settingsDialog: byId('settings-dialog'),
+    settingsForm: byId('settings-form'),
+    levelColorSettings: byId('level-color-settings'),
+    closeSettings: byId('close-settings'),
+    cancelSettings: byId('cancel-settings'),
+    resetSettings: byId('reset-settings'),
     addChild: byId('add-child'),
     addSibling: byId('add-sibling'),
     deleteNode: byId('delete-node'),
     zoomIn: byId('zoom-in'),
     zoomOut: byId('zoom-out'),
     zoomFit: byId('zoom-fit'),
-    zoomLevel: byId('zoom-level'),
-    colorSwatches: Array.from(document.querySelectorAll('.color-swatch'))
+    zoomLevel: byId('zoom-level')
   };
   const view = { x: 0, y: 0, zoom: 1 };
   let model = null;
@@ -231,7 +231,6 @@
     ui.addChild.disabled = disabled;
     ui.addSibling.disabled = disabled;
     ui.deleteNode.disabled = disabled || model.nodes.length === 1;
-    ui.colorSwatches.forEach(function (swatch) { swatch.disabled = disabled; });
     if (!node) {
       ui.selectionDepth.textContent = 'Keine Auswahl';
       if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = '';
@@ -240,9 +239,6 @@
     const depth = Model.getDepth(model, node.id);
     ui.selectionDepth.textContent = depth === 0 ? 'Hauptthema' : 'Ebene ' + (depth + 1);
     if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = node.label;
-    ui.colorSwatches.forEach(function (swatch) {
-      swatch.classList.toggle('is-selected', swatch.dataset.color.toLowerCase() === String(node.color).toLowerCase());
-    });
   }
 
   function updateStats() {
@@ -309,10 +305,6 @@
     applyView();
   }
 
-  function colorFor(depth, offset) {
-    return NODE_COLORS[Math.abs(depth - 1 + offset) % NODE_COLORS.length];
-  }
-
   function addChild() {
     const parent = Model.getNode(model, selectedId);
     if (!parent) return;
@@ -325,35 +317,30 @@
     } else if (side !== 1 && side !== -1) {
       side = 1;
     }
-    const depth = Model.getDepth(model, parent.id) + 1;
-    const palette = colorFor(depth, siblings.length);
-    const node = Model.createNode(createId(), 'Neue Idee', Object.assign({}, palette, {
+    const node = Model.createNode(createId(), 'Neue Idee', {
       parentId: parent.id,
       side,
       x: parent.x + side * 230,
       y: parent.y + (siblings.length ? 96 : 82)
-    }));
+    });
     commit(Model.addNode(model, node), node.id, { focusLabel: true });
   }
 
   function addSibling() {
     const current = Model.getNode(model, selectedId);
     if (!current) return;
-    const depth = Model.getDepth(model, current.id);
-    const palette = colorFor(depth, Model.getChildren(model, current.parentId).length);
     const isRoot = !current.parentId;
-    const node = Model.createNode(createId(), 'Neue Idee', Object.assign({}, isRoot ? {
-      color: current.color,
-      textColor: current.textColor,
-      strokeColor: current.strokeColor,
-      width: current.width,
-      height: current.height
-    } : palette, {
+    const options = {
       parentId: current.parentId,
       side: current.side,
       x: current.x + (isRoot ? 240 : 0),
       y: current.y + (isRoot ? 0 : 96)
-    }));
+    };
+    if (isRoot) {
+      options.width = current.width;
+      options.height = current.height;
+    }
+    const node = Model.createNode(createId(), 'Neue Idee', options);
     commit(Model.addNode(model, node), node.id, { focusLabel: true });
   }
 
@@ -572,6 +559,68 @@
     }
   }
 
+  function closeSettings() {
+    if (!ui.settingsDialog.hasAttribute('open')) return;
+    if (typeof ui.settingsDialog.close === 'function') ui.settingsDialog.close();
+    else ui.settingsDialog.removeAttribute('open');
+  }
+
+  function renderLevelColorSettings() {
+    const colors = Model.getLevelColors(model);
+    const maxDepth = model.nodes.reduce(function (maximum, node) {
+      return Math.max(maximum, Model.getDepth(model, node.id));
+    }, 0);
+    const levelCount = Math.max(6, colors.length, maxDepth + 1);
+    const rows = [];
+    for (let level = 0; level < levelCount; level += 1) {
+      const isLast = level === levelCount - 1;
+      const appliesToDeeperLevels = isLast && maxDepth >= level;
+      const row = document.createElement('label');
+      row.className = 'level-color-row';
+      const text = document.createElement('span');
+      text.className = 'level-color-label';
+      const title = document.createElement('span');
+      title.textContent = 'Ebene ' + (level + 1) + (appliesToDeeperLevels ? '+' : '');
+      const hint = document.createElement('small');
+      hint.textContent = level === 0 ? 'Hauptthema' : appliesToDeeperLevels ? 'Gilt auch für tiefere Ebenen' : 'Alle Elemente dieser Ebene';
+      text.append(title, hint);
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = colors[Math.min(level, colors.length - 1)];
+      input.dataset.level = String(level);
+      input.setAttribute('aria-label', 'Hintergrundfarbe für Ebene ' + (level + 1));
+      row.append(text, input);
+      rows.push(row);
+    }
+    ui.levelColorSettings.replaceChildren.apply(ui.levelColorSettings, rows);
+  }
+
+  function openSettings() {
+    renderLevelColorSettings();
+    if (typeof ui.settingsDialog.showModal === 'function') ui.settingsDialog.showModal();
+    else ui.settingsDialog.setAttribute('open', '');
+  }
+
+  function applySettings(event) {
+    event.preventDefault();
+    const inputs = Array.from(ui.levelColorSettings.querySelectorAll('input[type="color"]'));
+    inputs.sort(function (first, second) {
+      return Number(first.dataset.level) - Number(second.dataset.level);
+    });
+    const colors = inputs.map(function (input) { return input.value; });
+    commit(Model.updateLevelColors(model, colors), selectedId);
+    closeSettings();
+    showToast('Ebenenfarben übernommen.');
+  }
+
+  function resetSettings() {
+    const inputs = Array.from(ui.levelColorSettings.querySelectorAll('input[type="color"]'));
+    inputs.forEach(function (input) {
+      const level = Number(input.dataset.level);
+      input.value = Model.DEFAULT_LEVEL_COLORS[Math.min(level, Model.DEFAULT_LEVEL_COLORS.length - 1)];
+    });
+  }
+
   function bindEvents() {
     ui.newMap.addEventListener('click', newMap);
     ui.openMap.addEventListener('click', function () { ui.fileInput.click(); });
@@ -631,16 +680,14 @@
     });
     ui.mapTitle.addEventListener('change', function () { finishTextEdit('title'); });
 
-    ui.colorSwatches.forEach(function (swatch) {
-      swatch.addEventListener('click', function () {
-        if (!Model.getNode(model, selectedId)) return;
-        const next = Model.updateNode(model, selectedId, {
-          color: swatch.dataset.color,
-          textColor: swatch.dataset.text,
-          strokeColor: swatch.dataset.stroke
-        });
-        commit(next, selectedId);
-      });
+    ui.openSettings.addEventListener('click', openSettings);
+    ui.inspectorSettings.addEventListener('click', openSettings);
+    ui.closeSettings.addEventListener('click', closeSettings);
+    ui.cancelSettings.addEventListener('click', closeSettings);
+    ui.resetSettings.addEventListener('click', resetSettings);
+    ui.settingsForm.addEventListener('submit', applySettings);
+    ui.settingsDialog.addEventListener('click', function (event) {
+      if (event.target === ui.settingsDialog) closeSettings();
     });
 
     document.addEventListener('keydown', onKeyDown);

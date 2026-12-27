@@ -23,6 +23,8 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6V2Z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3.08V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.88-.34L17 4.2 19.8 7l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -54,6 +56,9 @@
         </button>
         <button id="auto-layout" class="button button-quiet layout-button" type="button" title="Mindmap automatisch anordnen">
           <svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg><span>Anordnen</span>
+        </button>
+        <button id="open-settings" class="button button-quiet settings-button" type="button" title="Einstellungen" aria-label="Einstellungen öffnen">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Einstellungen</span>
         </button>
       </div>
     </header>
@@ -90,18 +95,10 @@
           </div>
           <label class="field-label" for="node-label">Bezeichnung</label>
           <textarea id="node-label" rows="3" maxlength="500" placeholder="Idee beschreiben …"></textarea>
-          <fieldset class="color-field">
-            <legend class="field-label">Farbe</legend>
-            <div class="color-swatches">
-              <button class="color-swatch" type="button" data-color="#5b5bd6" data-text="#ffffff" data-stroke="#4f46e5" style="--swatch:#5b5bd6" aria-label="Violett" title="Violett"></button>
-              <button class="color-swatch" type="button" data-color="#e0e7ff" data-text="#172033" data-stroke="#818cf8" style="--swatch:#e0e7ff" aria-label="Indigo" title="Indigo"></button>
-              <button class="color-swatch" type="button" data-color="#dcfce7" data-text="#172033" data-stroke="#4ade80" style="--swatch:#dcfce7" aria-label="Grün" title="Grün"></button>
-              <button class="color-swatch" type="button" data-color="#fef3c7" data-text="#172033" data-stroke="#fbbf24" style="--swatch:#fef3c7" aria-label="Gelb" title="Gelb"></button>
-              <button class="color-swatch" type="button" data-color="#fce7f3" data-text="#172033" data-stroke="#f472b6" style="--swatch:#fce7f3" aria-label="Pink" title="Pink"></button>
-              <button class="color-swatch" type="button" data-color="#cffafe" data-text="#172033" data-stroke="#22d3ee" style="--swatch:#cffafe" aria-label="Cyan" title="Cyan"></button>
-              <button class="color-swatch" type="button" data-color="#ffffff" data-text="#172033" data-stroke="#cbd5e1" style="--swatch:#ffffff" aria-label="Weiß" title="Weiß"></button>
-            </div>
-          </fieldset>
+          <div class="level-color-note">
+            <span>Die Hintergrundfarbe ist für diese Ebene fest eingestellt.</span>
+            <button id="inspector-settings" type="button">Ebenenfarben einstellen</button>
+          </div>
           <div class="node-actions">
             <button id="add-child" class="button button-primary button-wide" type="button">
               <svg class="icon" aria-hidden="true"><use href="#i-child"/></svg>Untere Idee<span class="key-hint">Tab</span>
@@ -138,6 +135,34 @@
       <div class="status-meta"><span id="node-count">0 Ideen</span><span class="status-divider">·</span><span>draw.io Format</span></div>
     </footer>
   </div>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" aria-describedby="element-colors-description">
+    <form id="settings-form" class="settings-form">
+      <header class="settings-header">
+        <div>
+          <span class="settings-kicker">MindExplosion</span>
+          <h2 id="settings-title">Einstellungen</h2>
+        </div>
+        <button id="close-settings" class="icon-button" type="button" aria-label="Einstellungen schließen" title="Schließen">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="settings-content">
+        <section class="settings-section" aria-labelledby="element-colors-title">
+          <h3 id="element-colors-title">Hintergrundfarbe der Elemente</h3>
+          <p id="element-colors-description">Jede Ebene verwendet eine feste Hintergrundfarbe. Text- und Rahmenfarben werden automatisch passend dazu eingestellt.</p>
+          <div id="level-color-settings" class="level-color-settings"></div>
+        </section>
+      </div>
+      <footer class="settings-footer">
+        <button id="reset-settings" class="button button-quiet" type="button">Standardfarben</button>
+        <div class="settings-footer-actions">
+          <button id="cancel-settings" class="button button-secondary" type="button">Abbrechen</button>
+          <button class="button button-primary" type="submit">Übernehmen</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
 
   <input id="file-input" type="file" accept=".drawio,.xml,text/xml,application/xml" hidden>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

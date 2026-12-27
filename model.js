@@ -9,7 +9,7 @@
   const DEFAULT_HEIGHT = 64;
   const HORIZONTAL_SPACING = 230;
   const VERTICAL_SPACING = 96;
-  const DEFAULT_COLORS = ['#e0e7ff', '#dcfce7', '#fef3c7', '#fce7f3', '#cffafe'];
+  const DEFAULT_LEVEL_COLORS = ['#5b5bd6', '#e0e7ff', '#dcfce7', '#fef3c7', '#fce7f3', '#cffafe'];
 
   function error(code, message) {
     const result = new Error(message);
@@ -19,6 +19,48 @@
 
   function cloneModel(model) {
     return JSON.parse(JSON.stringify(model));
+  }
+
+  function normalizeLevelColors(colors) {
+    const source = Array.isArray(colors) ? colors : typeof colors === 'string' && colors ? colors.split(',') : [];
+    if (!source.length) return DEFAULT_LEVEL_COLORS.slice();
+    return source.slice(0, 32).map(function (color, index) {
+      const value = String(color || '').trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(value)) return value;
+      return DEFAULT_LEVEL_COLORS[Math.min(index, DEFAULT_LEVEL_COLORS.length - 1)];
+    });
+  }
+
+  function getLevelColors(model) {
+    return normalizeLevelColors(model && model.settings && model.settings.levelColors);
+  }
+
+  function getLevelStyle(colors, depth) {
+    const palette = normalizeLevelColors(colors);
+    const color = palette[Math.min(Math.max(0, depth), palette.length - 1)];
+    const channels = [1, 3, 5].map(function (index) {
+      return parseInt(color.slice(index, index + 2), 16) / 255;
+    });
+    const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    const strokeChannels = channels.map(function (channel) {
+      return Math.round(channel * 255 * 0.72).toString(16).padStart(2, '0');
+    });
+    return {
+      color,
+      textColor: luminance > 0.55 ? '#172033' : '#ffffff',
+      strokeColor: '#' + strokeChannels.join('')
+    };
+  }
+
+  function applyLevelColors(model, colors) {
+    const levelColors = normalizeLevelColors(colors);
+    const next = Object.assign({}, model, {
+      settings: Object.assign({}, model.settings, { levelColors })
+    });
+    next.nodes = model.nodes.map(function (node) {
+      return Object.assign({}, node, getLevelStyle(levelColors, getDepth(model, node.id)));
+    });
+    return next;
   }
 
   function createNode(id, label, options) {
@@ -31,7 +73,7 @@
       y: Number.isFinite(settings.y) ? settings.y : 0,
       width: Number.isFinite(settings.width) ? settings.width : DEFAULT_WIDTH,
       height: Number.isFinite(settings.height) ? settings.height : DEFAULT_HEIGHT,
-      color: settings.color || DEFAULT_COLORS[0],
+      color: settings.color || DEFAULT_LEVEL_COLORS[1],
       textColor: settings.textColor || '#172033',
       strokeColor: settings.strokeColor || '#a5b4fc',
       side: settings.side === -1 ? -1 : settings.side === 1 ? 1 : null
@@ -40,32 +82,28 @@
 
   function createEmptyModel(id) {
     const rootId = id || 'root';
-    return {
+    const model = {
       title: 'Meine Mindmap',
-      nodes: [createNode(rootId, 'Zentrale Idee', {
-        width: 200,
-        height: 76,
-        color: '#5b5bd6',
-        textColor: '#ffffff',
-        strokeColor: '#4f46e5'
-      })]
+      nodes: [createNode(rootId, 'Zentrale Idee', { width: 200, height: 76 })],
+      settings: { levelColors: DEFAULT_LEVEL_COLORS.slice() }
     };
+    return applyLevelColors(model, model.settings.levelColors);
   }
 
   function createDemoModel() {
     let model = createEmptyModel('root');
     model.title = 'Meine Mindmap';
     model = addNode(model, createNode('ideas', 'Ideen sammeln', {
-      parentId: 'root', color: '#e0e7ff', strokeColor: '#818cf8', side: 1
+      parentId: 'root', side: 1
     }));
     model = addNode(model, createNode('connections', 'Verbindungen erkennen', {
-      parentId: 'root', color: '#dcfce7', strokeColor: '#4ade80', side: -1
+      parentId: 'root', side: -1
     }));
     model = addNode(model, createNode('projects', 'Projekte planen', {
-      parentId: 'root', color: '#fef3c7', strokeColor: '#fbbf24', side: 1
+      parentId: 'root', side: 1
     }));
     model = addNode(model, createNode('details', 'Details ergänzen', {
-      parentId: 'ideas', color: '#fce7f3', strokeColor: '#f472b6', side: 1
+      parentId: 'ideas', side: 1
     }));
     return layoutModel(model);
   }
@@ -122,7 +160,9 @@
     if (node.parentId && !getNode(model, node.parentId)) {
       throw error('MISSING_PARENT', 'Der übergeordnete Knoten wurde nicht gefunden.');
     }
-    return { title: model.title, nodes: model.nodes.concat([cloneModel(node)]) };
+    const depth = node.parentId ? getDepth(model, node.parentId) + 1 : 0;
+    const styledNode = Object.assign({}, cloneModel(node), getLevelStyle(getLevelColors(model), depth));
+    return Object.assign({}, model, { nodes: model.nodes.concat([styledNode]) });
   }
 
   function updateNode(model, id, patch) {
@@ -130,22 +170,26 @@
     const nodes = model.nodes.map(function (node) {
       if (node.id !== id) return node;
       found = true;
-      return Object.assign({}, node, patch, { id: node.id });
+      const updated = Object.assign({}, node, patch, { id: node.id });
+      return Object.assign(updated, getLevelStyle(getLevelColors(model), getDepth(model, id)));
     });
     if (!found) throw error('MISSING_NODE', 'Der Knoten wurde nicht gefunden.');
-    return { title: model.title, nodes };
+    return Object.assign({}, model, { nodes });
   }
 
   function removeNode(model, id) {
     const removed = getDescendantIds(model, id);
-    return {
-      title: model.title,
+    return Object.assign({}, model, {
       nodes: model.nodes.filter(function (node) { return !removed.has(node.id); })
-    };
+    });
   }
 
   function setTitle(model, title) {
-    return { title: String(title), nodes: model.nodes.slice() };
+    return Object.assign({}, model, { title: String(title), nodes: model.nodes.slice() });
+  }
+
+  function updateLevelColors(model, colors) {
+    return applyLevelColors(model, colors);
   }
 
   function countLeaves(model, id) {
@@ -297,7 +341,7 @@
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<mxfile host="app.diagrams.net" agent="MindExplosion" version="1.0" type="device">\n' +
       '  <diagram id="mindmap" name="' + escapeXml(model.title) + '">\n' +
-      '    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">\n' +
+      '    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" mindmapLevelColors="' + escapeXml(getLevelColors(model).join(',')) + '">\n' +
       '      <root>\n        ' + cells.join('\n        ') + '\n      </root>\n' +
       '    </mxGraphModel>\n' +
       '  </diagram>\n' +
@@ -318,6 +362,9 @@
   function parseDrawioXml(xml) {
     const diagramMatch = String(xml).match(/<diagram\b([^>]*)>/i);
     const diagramAttributes = diagramMatch ? parseAttributes(diagramMatch[1]) : {};
+    const graphMatch = String(xml).match(/<mxGraphModel\b([^>]*)>/i);
+    const graphAttributes = graphMatch ? parseAttributes(graphMatch[1]) : {};
+    const levelColors = normalizeLevelColors(graphAttributes.mindmapLevelColors);
     const cells = [];
     const cellPattern = /<mxCell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/mxCell>)/gi;
     let cellMatch;
@@ -343,7 +390,7 @@
           y,
           width,
           height,
-          color: style.fillColor && style.fillColor !== 'none' ? style.fillColor : DEFAULT_COLORS[nodes.length % DEFAULT_COLORS.length],
+          color: style.fillColor && style.fillColor !== 'none' ? style.fillColor : DEFAULT_LEVEL_COLORS[1],
           textColor: style.fontColor || '#172033',
           strokeColor: style.strokeColor || '#a5b4fc'
         });
@@ -355,7 +402,11 @@
     });
 
     if (!nodes.length) throw error('INVALID_DRAWIO', 'Die Datei enthält keine importierbaren Knoten.');
-    const model = { title: diagramAttributes.name || 'Importierte Mindmap', nodes };
+    const model = {
+      title: diagramAttributes.name || 'Importierte Mindmap',
+      nodes,
+      settings: { levelColors }
+    };
 
     edges.forEach(function (edge) {
       const source = nodesById.get(edge.source);
@@ -378,7 +429,7 @@
       });
     });
 
-    return model;
+    return applyLevelColors(model, levelColors);
   }
 
   async function inflateDiagram(base64) {
@@ -414,7 +465,7 @@
   }
 
   return {
-    DEFAULT_COLORS,
+    DEFAULT_LEVEL_COLORS,
     addNode,
     cloneModel,
     createDemoModel,
@@ -423,6 +474,8 @@
     getChildren,
     getDepth,
     getDescendantIds,
+    getLevelColors,
+    getLevelStyle,
     getNode,
     getRoot,
     layoutModel,
@@ -430,6 +483,7 @@
     removeNode,
     serializeDrawio,
     setTitle,
+    updateLevelColors,
     updateNode
   };
 });

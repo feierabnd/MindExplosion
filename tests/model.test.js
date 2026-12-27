@@ -13,6 +13,40 @@ test('demo model has a root and connected descendants', () => {
   assert.equal(modelApi.getChildren(model, 'root').length, 3);
 });
 
+test('all nodes on the same depth use one fixed level color', () => {
+  const model = modelApi.createDemoModel();
+  const children = modelApi.getChildren(model, 'root');
+  assert.equal(new Set(children.map(node => node.color)).size, 1);
+  assert.notEqual(modelApi.getNode(model, 'root').color, children[0].color);
+  assert.notEqual(children[0].color, modelApi.getNode(model, 'details').color);
+
+  const overridden = modelApi.updateNode(model, 'ideas', { color: '#000000' });
+  assert.equal(modelApi.getNode(overridden, 'ideas').color, children[0].color);
+});
+
+test('level color settings apply to existing and new nodes and survive draw.io round trips', async () => {
+  const original = modelApi.createDemoModel();
+  const colors = ['#111111', '#ff0000', '#00ff00', '#0000ff', '#ffffff', '#123456'];
+  const updated = modelApi.updateLevelColors(original, colors);
+  assert.deepEqual(modelApi.getLevelColors(updated), colors);
+  assert.notEqual(modelApi.getNode(original, 'root').color, modelApi.getNode(updated, 'root').color);
+
+  for (const node of updated.nodes) {
+    const expected = modelApi.getLevelStyle(colors, modelApi.getDepth(updated, node.id));
+    assert.equal(node.color, expected.color);
+    assert.equal(node.textColor, expected.textColor);
+    assert.equal(node.strokeColor, expected.strokeColor);
+  }
+
+  const withChild = modelApi.addNode(updated, modelApi.createNode('new-child', 'Neu', { parentId: 'details' }));
+  assert.equal(modelApi.getNode(withChild, 'new-child').color, modelApi.getLevelStyle(colors, 3).color);
+  const xml = modelApi.serializeDrawio(withChild);
+  assert.match(xml, /mindmapLevelColors=/);
+  const imported = await modelApi.parseDrawio(xml);
+  assert.deepEqual(modelApi.getLevelColors(imported), colors);
+  assert.equal(modelApi.getNode(imported, 'new-child').color, modelApi.getNode(withChild, 'new-child').color);
+});
+
 test('draw.io export and import preserve titles, labels, links and relative positions', async () => {
   const model = modelApi.createDemoModel();
   model.title = 'Produkt & Forschung <2026>';
