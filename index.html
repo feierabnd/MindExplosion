@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4f46e5">
+  <title>MindExplosion – Portable Mindmaps</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="model.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h9V3M7 21v-8h10v8"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5M4 12h9a6 6 0 0 1 6 6"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12h-9a6 6 0 0 0-6 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-child" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="9" y="16" width="6" height="5" rx="1"/><path d="M12 8v8M9 12H5v4M15 12h4v4"/></symbol>
+    <symbol id="i-sibling" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="9" width="6" height="6" rx="1"/><path d="M8 12h8M12 9v6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6V2Z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="MindExplosion">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>MindExplosion</span>
+      </div>
+      <div class="document-title">
+        <span class="document-kicker">Mindmap</span>
+        <input id="map-title" type="text" value="Meine Mindmap" maxlength="120" aria-label="Name der Mindmap">
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Mindmap-Aktionen">
+        <button id="new-map" class="button button-quiet" type="button" title="Neue Mindmap">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Neu</span>
+        </button>
+        <button id="open-map" class="button button-quiet" type="button" title="draw.io-Datei öffnen">
+          <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Öffnen</span>
+        </button>
+        <button id="export-map" class="button button-primary" type="button" title="Als draw.io-Datei speichern (Strg+S)">
+          <svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span>Speichern</span><span class="file-extension">.drawio</span>
+        </button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button id="undo" class="icon-button" type="button" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>
+        </button>
+        <button id="redo" class="icon-button" type="button" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg>
+        </button>
+        <button id="auto-layout" class="button button-quiet layout-button" type="button" title="Mindmap automatisch anordnen">
+          <svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg><span>Anordnen</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="canvas-area" aria-label="Mindmap-Arbeitsfläche">
+        <div id="viewport" class="viewport" tabindex="0" aria-label="Mindmap. Knoten mit Tab und Eingabetaste erweitern.">
+          <div id="canvas" class="canvas">
+            <svg id="edges" class="edges" aria-hidden="true"></svg>
+            <div id="nodes-layer" class="nodes-layer"></div>
+          </div>
+        </div>
+        <div class="canvas-hint" aria-hidden="true">Ziehen zum Verschieben <span>·</span> Mausrad zum Zoomen</div>
+        <div class="zoom-controls" aria-label="Zoom-Steuerung">
+          <button id="zoom-out" class="icon-button" type="button" aria-label="Verkleinern" title="Verkleinern">
+            <svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg>
+          </button>
+          <button id="zoom-level" class="zoom-level" type="button" title="Ansicht einpassen">100 %</button>
+          <button id="zoom-in" class="icon-button" type="button" aria-label="Vergrößern" title="Vergrößern">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+          </button>
+          <span class="zoom-divider" aria-hidden="true"></span>
+          <button id="zoom-fit" class="icon-button" type="button" aria-label="Ansicht einpassen" title="Ansicht einpassen (Strg+0)">
+            <svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Eigenschaften">
+        <section class="inspector-section selection-section">
+          <div class="section-heading">
+            <h2>Idee bearbeiten</h2>
+            <span id="selection-depth" class="selection-badge">Hauptthema</span>
+          </div>
+          <label class="field-label" for="node-label">Bezeichnung</label>
+          <textarea id="node-label" rows="3" maxlength="500" placeholder="Idee beschreiben …"></textarea>
+          <fieldset class="color-field">
+            <legend class="field-label">Farbe</legend>
+            <div class="color-swatches">
+              <button class="color-swatch" type="button" data-color="#5b5bd6" data-text="#ffffff" data-stroke="#4f46e5" style="--swatch:#5b5bd6" aria-label="Violett" title="Violett"></button>
+              <button class="color-swatch" type="button" data-color="#e0e7ff" data-text="#172033" data-stroke="#818cf8" style="--swatch:#e0e7ff" aria-label="Indigo" title="Indigo"></button>
+              <button class="color-swatch" type="button" data-color="#dcfce7" data-text="#172033" data-stroke="#4ade80" style="--swatch:#dcfce7" aria-label="Grün" title="Grün"></button>
+              <button class="color-swatch" type="button" data-color="#fef3c7" data-text="#172033" data-stroke="#fbbf24" style="--swatch:#fef3c7" aria-label="Gelb" title="Gelb"></button>
+              <button class="color-swatch" type="button" data-color="#fce7f3" data-text="#172033" data-stroke="#f472b6" style="--swatch:#fce7f3" aria-label="Pink" title="Pink"></button>
+              <button class="color-swatch" type="button" data-color="#cffafe" data-text="#172033" data-stroke="#22d3ee" style="--swatch:#cffafe" aria-label="Cyan" title="Cyan"></button>
+              <button class="color-swatch" type="button" data-color="#ffffff" data-text="#172033" data-stroke="#cbd5e1" style="--swatch:#ffffff" aria-label="Weiß" title="Weiß"></button>
+            </div>
+          </fieldset>
+          <div class="node-actions">
+            <button id="add-child" class="button button-primary button-wide" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-child"/></svg>Untere Idee<span class="key-hint">Tab</span>
+            </button>
+            <button id="add-sibling" class="button button-secondary button-wide" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-sibling"/></svg>Gleiche Ebene<span class="key-hint">Enter</span>
+            </button>
+            <button id="delete-node" class="button button-danger button-wide" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Idee löschen<span class="key-hint">Entf</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="inspector-section shortcuts-section">
+          <h2>Tastenkürzel</h2>
+          <dl class="shortcuts">
+            <div><dt>Untere Idee</dt><dd><kbd>Tab</kbd></dd></div>
+            <div><dt>Idee auf gleicher Ebene</dt><dd><kbd>Enter</kbd></dd></div>
+            <div><dt>Bezeichnung bearbeiten</dt><dd><kbd>F2</kbd></dd></div>
+            <div><dt>Draw.io speichern</dt><dd><kbd>Strg</kbd><kbd>S</kbd></dd></div>
+            <div><dt>Rückgängig</dt><dd><kbd>Strg</kbd><kbd>Z</kbd></dd></div>
+          </dl>
+        </section>
+
+        <section class="portability-card">
+          <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+          <div><strong>Deine Ideen gehören dir.</strong><p>Lokal, offline und kompatibel mit diagrams.net. Kein Konto, keine Cloud.</p></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <div class="save-status" data-state="saved"><span class="status-dot" aria-hidden="true"></span><span id="save-status-text">Lokal gespeichert</span></div>
+      <div class="status-meta"><span id="node-count">0 Ideen</span><span class="status-divider">·</span><span>draw.io Format</span></div>
+    </footer>
+  </div>
+
+  <input id="file-input" type="file" accept=".drawio,.xml,text/xml,application/xml" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

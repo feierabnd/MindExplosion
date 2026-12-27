@@ -1,0 +1,691 @@
+'use strict';
+
+(function () {
+  const Model = window.MindmapModel;
+  const STORAGE_KEY = 'mindexplosion:drawio';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const NODE_COLORS = [
+    { color: '#e0e7ff', textColor: '#172033', strokeColor: '#818cf8' },
+    { color: '#dcfce7', textColor: '#172033', strokeColor: '#4ade80' },
+    { color: '#fef3c7', textColor: '#172033', strokeColor: '#fbbf24' },
+    { color: '#fce7f3', textColor: '#172033', strokeColor: '#f472b6' },
+    { color: '#cffafe', textColor: '#172033', strokeColor: '#22d3ee' }
+  ];
+  const byId = function (id) { return document.getElementById(id); };
+  const ui = {
+    viewport: byId('viewport'),
+    canvas: byId('canvas'),
+    edges: byId('edges'),
+    nodesLayer: byId('nodes-layer'),
+    mapTitle: byId('map-title'),
+    nodeLabel: byId('node-label'),
+    selectionDepth: byId('selection-depth'),
+    nodeCount: byId('node-count'),
+    saveStatus: document.querySelector('.save-status'),
+    saveStatusText: byId('save-status-text'),
+    fileInput: byId('file-input'),
+    toast: byId('toast'),
+    newMap: byId('new-map'),
+    openMap: byId('open-map'),
+    exportMap: byId('export-map'),
+    undo: byId('undo'),
+    redo: byId('redo'),
+    autoLayout: byId('auto-layout'),
+    addChild: byId('add-child'),
+    addSibling: byId('add-sibling'),
+    deleteNode: byId('delete-node'),
+    zoomIn: byId('zoom-in'),
+    zoomOut: byId('zoom-out'),
+    zoomFit: byId('zoom-fit'),
+    zoomLevel: byId('zoom-level'),
+    colorSwatches: Array.from(document.querySelectorAll('.color-swatch'))
+  };
+  const view = { x: 0, y: 0, zoom: 1 };
+  let model = null;
+  let selectedId = null;
+  let history = [];
+  let future = [];
+  let saveTimer = null;
+  let toastTimer = null;
+  let drag = null;
+  let pan = null;
+  let suppressSave = false;
+  const editSnapshots = { label: null, title: null };
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function createId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'node-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function clamp(value, minimum, maximum) {
+    return Math.min(maximum, Math.max(minimum, value));
+  }
+
+  function setSaveStatus(text, state) {
+    ui.saveStatusText.textContent = text;
+    ui.saveStatus.dataset.state = state;
+  }
+
+  function showToast(message, isError) {
+    clearTimeout(toastTimer);
+    ui.toast.textContent = message;
+    ui.toast.classList.toggle('is-error', Boolean(isError));
+    ui.toast.classList.add('is-visible');
+    toastTimer = setTimeout(function () {
+      ui.toast.classList.remove('is-visible');
+    }, isError ? 6000 : 3200);
+  }
+
+  function saveLocal() {
+    if (!model || suppressSave) return false;
+    try {
+      localStorage.setItem(STORAGE_KEY, Model.serializeDrawio(model));
+      setSaveStatus('Lokal gespeichert', 'saved');
+      return true;
+    } catch (error) {
+      setSaveStatus('Lokaler Speicher nicht verfügbar', 'error');
+      return false;
+    }
+  }
+
+  function scheduleSave() {
+    if (!model || suppressSave) return;
+    setSaveStatus('Speichert …', 'saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveLocal, 350);
+  }
+
+  function updateHistoryButtons() {
+    ui.undo.disabled = history.length === 0;
+    ui.redo.disabled = future.length === 0;
+  }
+
+  function pushHistory(snapshot) {
+    history.push(snapshot || clone(model));
+    if (history.length > 60) history.shift();
+    future = [];
+    updateHistoryButtons();
+  }
+
+  function commit(nextModel, nextSelectedId, options) {
+    const settings = options || {};
+    pushHistory();
+    suppressSave = false;
+    model = nextModel;
+    selectedId = nextSelectedId && Model.getNode(model, nextSelectedId) ? nextSelectedId : model.nodes[0] && model.nodes[0].id;
+    renderAll();
+    if (settings.focusLabel) {
+      setTimeout(function () {
+        ui.nodeLabel.focus();
+        ui.nodeLabel.select();
+      }, 0);
+    }
+    if (settings.fit) requestAnimationFrame(fitView);
+  }
+
+  function undo() {
+    if (!history.length) return;
+    future.push(clone(model));
+    model = history.pop();
+    suppressSave = false;
+    if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0] && model.nodes[0].id;
+    renderAll();
+  }
+
+  function redo() {
+    if (!future.length) return;
+    history.push(clone(model));
+    model = future.pop();
+    suppressSave = false;
+    if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0] && model.nodes[0].id;
+    renderAll();
+  }
+
+  function boundaryPoint(node, target) {
+    const dx = target.x - node.x;
+    const dy = target.y - node.y;
+    if (!dx && !dy) return { x: node.x, y: node.y };
+    const scale = 1 / Math.max(Math.abs(dx) / (node.width / 2), Math.abs(dy) / (node.height / 2));
+    return { x: node.x + dx * scale, y: node.y + dy * scale };
+  }
+
+  function edgePath(parent, child) {
+    const start = boundaryPoint(parent, child);
+    const end = boundaryPoint(child, parent);
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    let first;
+    let second;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      first = { x: start.x + dx * 0.48, y: start.y };
+      second = { x: start.x + dx * 0.52, y: end.y };
+    } else {
+      first = { x: start.x, y: start.y + dy * 0.48 };
+      second = { x: end.x, y: start.y + dy * 0.52 };
+    }
+    return 'M ' + start.x + ' ' + start.y + ' C ' + first.x + ' ' + first.y + ', ' + second.x + ' ' + second.y + ', ' + end.x + ' ' + end.y;
+  }
+
+  function renderEdges() {
+    const paths = [];
+    model.nodes.forEach(function (node) {
+      const parent = node.parentId ? Model.getNode(model, node.parentId) : null;
+      if (!parent) return;
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', edgePath(parent, node));
+      path.setAttribute('class', 'mind-edge' + (node.id === selectedId || parent.id === selectedId ? ' is-active' : ''));
+      path.style.stroke = parent.strokeColor || '#a5b4fc';
+      paths.push(path);
+    });
+    ui.edges.replaceChildren.apply(ui.edges, paths);
+  }
+
+  function renderNodes() {
+    const elements = model.nodes.map(function (node) {
+      const element = document.createElement('div');
+      const root = Model.getRoot(model, node.id);
+      const isRoot = root && root.id === node.id;
+      const selected = node.id === selectedId;
+      element.className = 'mind-node' + (isRoot ? ' is-root' : '') + (selected ? ' is-selected' : '');
+      element.dataset.id = node.id;
+      element.style.left = (node.x - node.width / 2) + 'px';
+      element.style.top = (node.y - node.height / 2) + 'px';
+      element.style.width = node.width + 'px';
+      element.style.height = node.height + 'px';
+      element.style.backgroundColor = node.color;
+      element.style.color = node.textColor;
+      element.style.borderColor = node.strokeColor;
+      element.tabIndex = 0;
+      element.setAttribute('role', 'button');
+      element.setAttribute('aria-pressed', String(selected));
+      element.setAttribute('aria-label', node.label || 'Idee ohne Text');
+      element.title = 'Doppelklick zum Bearbeiten';
+      const label = document.createElement('span');
+      label.className = 'node-label' + (node.label ? '' : ' is-placeholder');
+      label.textContent = node.label || 'Idee ohne Text';
+      element.appendChild(label);
+      return element;
+    });
+    ui.nodesLayer.replaceChildren.apply(ui.nodesLayer, elements);
+  }
+
+  function applyView() {
+    ui.canvas.style.transform = 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.zoom + ')';
+    ui.zoomLevel.textContent = Math.round(view.zoom * 100) + ' %';
+  }
+
+  function renderCanvas() {
+    renderEdges();
+    renderNodes();
+    applyView();
+  }
+
+  function renderInspector() {
+    const node = Model.getNode(model, selectedId);
+    const disabled = !node;
+    ui.nodeLabel.disabled = disabled;
+    ui.addChild.disabled = disabled;
+    ui.addSibling.disabled = disabled;
+    ui.deleteNode.disabled = disabled || model.nodes.length === 1;
+    ui.colorSwatches.forEach(function (swatch) { swatch.disabled = disabled; });
+    if (!node) {
+      ui.selectionDepth.textContent = 'Keine Auswahl';
+      if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = '';
+      return;
+    }
+    const depth = Model.getDepth(model, node.id);
+    ui.selectionDepth.textContent = depth === 0 ? 'Hauptthema' : 'Ebene ' + (depth + 1);
+    if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = node.label;
+    ui.colorSwatches.forEach(function (swatch) {
+      swatch.classList.toggle('is-selected', swatch.dataset.color.toLowerCase() === String(node.color).toLowerCase());
+    });
+  }
+
+  function updateStats() {
+    const count = model.nodes.length;
+    ui.nodeCount.textContent = count + (count === 1 ? ' Idee' : ' Ideen');
+  }
+
+  function renderAll() {
+    if (!model.nodes.length) return;
+    if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0].id;
+    if (document.activeElement !== ui.mapTitle) ui.mapTitle.value = model.title;
+    document.title = model.title + ' – MindExplosion';
+    renderCanvas();
+    renderInspector();
+    updateHistoryButtons();
+    updateStats();
+    scheduleSave();
+  }
+
+  function selectNode(id) {
+    if (!Model.getNode(model, id)) return;
+    if (selectedId === id) {
+      renderInspector();
+      return;
+    }
+    selectedId = id;
+    renderCanvas();
+    renderInspector();
+  }
+
+  function findNodeElement(id) {
+    return Array.from(ui.nodesLayer.children).find(function (element) {
+      return element.dataset.id === id;
+    }) || null;
+  }
+
+  function fitView() {
+    if (!model || !model.nodes.length) return;
+    const width = ui.viewport.clientWidth;
+    const height = ui.viewport.clientHeight;
+    if (!width || !height) return;
+    const minX = Math.min.apply(null, model.nodes.map(function (node) { return node.x - node.width / 2; }));
+    const maxX = Math.max.apply(null, model.nodes.map(function (node) { return node.x + node.width / 2; }));
+    const minY = Math.min.apply(null, model.nodes.map(function (node) { return node.y - node.height / 2; }));
+    const maxY = Math.max.apply(null, model.nodes.map(function (node) { return node.y + node.height / 2; }));
+    const mapWidth = Math.max(1, maxX - minX);
+    const mapHeight = Math.max(1, maxY - minY);
+    view.zoom = clamp(Math.min((width - 100) / mapWidth, (height - 100) / mapHeight), 0.25, 1.25);
+    view.x = width / 2 - ((minX + maxX) / 2) * view.zoom;
+    view.y = height / 2 - ((minY + maxY) / 2) * view.zoom;
+    applyView();
+  }
+
+  function zoomAt(factor, clientX, clientY) {
+    const rectangle = ui.viewport.getBoundingClientRect();
+    const pointX = Number.isFinite(clientX) ? clientX - rectangle.left : rectangle.width / 2;
+    const pointY = Number.isFinite(clientY) ? clientY - rectangle.top : rectangle.height / 2;
+    const nextZoom = clamp(view.zoom * factor, 0.2, 2.5);
+    const mapX = (pointX - view.x) / view.zoom;
+    const mapY = (pointY - view.y) / view.zoom;
+    view.x = pointX - mapX * nextZoom;
+    view.y = pointY - mapY * nextZoom;
+    view.zoom = nextZoom;
+    applyView();
+  }
+
+  function colorFor(depth, offset) {
+    return NODE_COLORS[Math.abs(depth - 1 + offset) % NODE_COLORS.length];
+  }
+
+  function addChild() {
+    const parent = Model.getNode(model, selectedId);
+    if (!parent) return;
+    const siblings = Model.getChildren(model, parent.id);
+    let side = parent.side;
+    if (!parent.parentId) {
+      const right = siblings.filter(function (node) { return node.side === 1; }).length;
+      const left = siblings.filter(function (node) { return node.side === -1; }).length;
+      side = siblings.length === 0 || right <= left ? 1 : -1;
+    } else if (side !== 1 && side !== -1) {
+      side = 1;
+    }
+    const depth = Model.getDepth(model, parent.id) + 1;
+    const palette = colorFor(depth, siblings.length);
+    const node = Model.createNode(createId(), 'Neue Idee', Object.assign({}, palette, {
+      parentId: parent.id,
+      side,
+      x: parent.x + side * 230,
+      y: parent.y + (siblings.length ? 96 : 82)
+    }));
+    commit(Model.addNode(model, node), node.id, { focusLabel: true });
+  }
+
+  function addSibling() {
+    const current = Model.getNode(model, selectedId);
+    if (!current) return;
+    const depth = Model.getDepth(model, current.id);
+    const palette = colorFor(depth, Model.getChildren(model, current.parentId).length);
+    const isRoot = !current.parentId;
+    const node = Model.createNode(createId(), 'Neue Idee', Object.assign({}, isRoot ? {
+      color: current.color,
+      textColor: current.textColor,
+      strokeColor: current.strokeColor,
+      width: current.width,
+      height: current.height
+    } : palette, {
+      parentId: current.parentId,
+      side: current.side,
+      x: current.x + (isRoot ? 240 : 0),
+      y: current.y + (isRoot ? 0 : 96)
+    }));
+    commit(Model.addNode(model, node), node.id, { focusLabel: true });
+  }
+
+  function deleteSelected() {
+    const node = Model.getNode(model, selectedId);
+    if (!node || model.nodes.length === 1) {
+      showToast('Die letzte Idee kann nicht gelöscht werden.', true);
+      return;
+    }
+    const descendants = Model.getDescendantIds(model, node.id);
+    if (descendants.size > 1 && !window.confirm('Diese Idee und ' + (descendants.size - 1) + ' untergeordnete Ideen löschen?')) return;
+    const next = Model.removeNode(model, node.id);
+    commit(next, next.nodes[0] && next.nodes[0].id);
+  }
+
+  function newMap() {
+    if (!window.confirm('Eine neue Mindmap beginnen? Die aktuelle Karte bleibt über „Rückgängig“ erreichbar.')) return;
+    const next = Model.createEmptyModel(createId());
+    commit(next, next.nodes[0].id, { fit: true, focusLabel: true });
+  }
+
+  function autoLayout() {
+    if (model.nodes.length < 2) {
+      fitView();
+      return;
+    }
+    commit(Model.layoutModel(model), selectedId, { fit: true });
+  }
+
+  function slugify(value) {
+    const slug = String(value).toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return slug || 'mindmap';
+  }
+
+  function exportMap() {
+    try {
+      const xml = Model.serializeDrawio(model);
+      const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = slugify(model.title) + '.drawio';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+      saveLocal();
+      showToast('Mindmap als .drawio-Datei exportiert.');
+    } catch (error) {
+      showToast('Export fehlgeschlagen: ' + error.message, true);
+    }
+  }
+
+  async function importMap() {
+    const file = ui.fileInput.files && ui.fileInput.files[0];
+    if (!file) return;
+    setSaveStatus('Datei wird geöffnet …', 'saving');
+    try {
+      const xml = await file.text();
+      const imported = await Model.parseDrawio(xml);
+      commit(imported, imported.nodes[0].id, { fit: true });
+      showToast('draw.io-Datei geöffnet.');
+    } catch (error) {
+      setSaveStatus('Datei konnte nicht geöffnet werden', 'error');
+      showToast(error.message || 'Die draw.io-Datei konnte nicht geöffnet werden.', true);
+    } finally {
+      ui.fileInput.value = '';
+    }
+  }
+
+  function finishTextEdit(kind) {
+    const snapshot = editSnapshots[kind];
+    editSnapshots[kind] = null;
+    if (snapshot && JSON.stringify(snapshot) !== JSON.stringify(model)) {
+      history.push(snapshot);
+      if (history.length > 60) history.shift();
+      future = [];
+      updateHistoryButtons();
+    }
+  }
+
+  function onNodePointerDown(event) {
+    const element = event.target.closest('.mind-node');
+    if (!element || event.button !== 0) return;
+    event.stopPropagation();
+    const id = element.dataset.id;
+    selectNode(id);
+    ui.viewport.focus({ preventScroll: true });
+    const node = Model.getNode(model, id);
+    drag = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: node.x,
+      originY: node.y,
+      snapshot: clone(model),
+      moved: false
+    };
+    window.addEventListener('pointermove', onNodePointerMove);
+    window.addEventListener('pointerup', onNodePointerUp);
+    window.addEventListener('pointercancel', onNodePointerUp);
+  }
+
+  function onNodePointerMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 3) return;
+    if (!drag.moved) {
+      pushHistory(drag.snapshot);
+      drag.moved = true;
+    }
+    const id = drag.id;
+    model = Model.updateNode(model, id, {
+      x: drag.originX + deltaX / view.zoom,
+      y: drag.originY + deltaY / view.zoom
+    });
+    const element = findNodeElement(id);
+    const node = Model.getNode(model, id);
+    if (element) {
+      element.style.left = (node.x - node.width / 2) + 'px';
+      element.style.top = (node.y - node.height / 2) + 'px';
+    }
+    renderEdges();
+    event.preventDefault();
+  }
+
+  function onNodePointerUp(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (drag.moved) scheduleSave();
+    drag = null;
+    window.removeEventListener('pointermove', onNodePointerMove);
+    window.removeEventListener('pointerup', onNodePointerUp);
+    window.removeEventListener('pointercancel', onNodePointerUp);
+  }
+
+  function onViewportPointerDown(event) {
+    if (event.button !== 0 || event.target.closest('.mind-node')) return;
+    pan = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      viewX: view.x,
+      viewY: view.y
+    };
+    ui.viewport.setPointerCapture(event.pointerId);
+    ui.viewport.classList.add('is-panning');
+  }
+
+  function onViewportPointerMove(event) {
+    if (!pan || event.pointerId !== pan.pointerId) return;
+    view.x = pan.viewX + event.clientX - pan.startX;
+    view.y = pan.viewY + event.clientY - pan.startY;
+    applyView();
+  }
+
+  function onViewportPointerUp(event) {
+    if (!pan || event.pointerId !== pan.pointerId) return;
+    pan = null;
+    ui.viewport.classList.remove('is-panning');
+    if (ui.viewport.hasPointerCapture(event.pointerId)) ui.viewport.releasePointerCapture(event.pointerId);
+  }
+
+  function isEditable(target) {
+    return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable;
+  }
+
+  function onKeyDown(event) {
+    const key = event.key.toLowerCase();
+    const modifier = event.ctrlKey || event.metaKey;
+    if (modifier && key === 's') {
+      event.preventDefault();
+      exportMap();
+      return;
+    }
+    if (isEditable(event.target)) return;
+    if (modifier && key === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) redo(); else undo();
+      return;
+    }
+    if (modifier && key === 'y') {
+      event.preventDefault();
+      redo();
+      return;
+    }
+    if (modifier && key === '0') {
+      event.preventDefault();
+      fitView();
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      ui.nodeLabel.focus();
+      ui.nodeLabel.select();
+      return;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      deleteSelected();
+      return;
+    }
+    const canvasFocused = event.target === ui.viewport || event.target.classList.contains('mind-node');
+    if (canvasFocused && event.key === 'Tab' && !modifier) {
+      event.preventDefault();
+      addChild();
+      return;
+    }
+    if (canvasFocused && event.key === 'Enter' && !modifier) {
+      event.preventDefault();
+      addSibling();
+    }
+  }
+
+  function bindEvents() {
+    ui.newMap.addEventListener('click', newMap);
+    ui.openMap.addEventListener('click', function () { ui.fileInput.click(); });
+    ui.fileInput.addEventListener('change', importMap);
+    ui.exportMap.addEventListener('click', exportMap);
+    ui.undo.addEventListener('click', undo);
+    ui.redo.addEventListener('click', redo);
+    ui.autoLayout.addEventListener('click', autoLayout);
+    ui.addChild.addEventListener('click', addChild);
+    ui.addSibling.addEventListener('click', addSibling);
+    ui.deleteNode.addEventListener('click', deleteSelected);
+    ui.zoomIn.addEventListener('click', function () { zoomAt(1.2); });
+    ui.zoomOut.addEventListener('click', function () { zoomAt(1 / 1.2); });
+    ui.zoomFit.addEventListener('click', fitView);
+    ui.zoomLevel.addEventListener('click', fitView);
+
+    ui.nodesLayer.addEventListener('pointerdown', onNodePointerDown);
+    ui.nodesLayer.addEventListener('dblclick', function (event) {
+      const element = event.target.closest('.mind-node');
+      if (!element) return;
+      event.preventDefault();
+      selectNode(element.dataset.id);
+      ui.nodeLabel.focus();
+      ui.nodeLabel.select();
+    });
+    ui.nodesLayer.addEventListener('dragstart', function (event) { event.preventDefault(); });
+    ui.nodesLayer.addEventListener('keydown', function (event) {
+      const element = event.target.closest('.mind-node');
+      if (element && event.key === ' ') {
+        event.preventDefault();
+        selectNode(element.dataset.id);
+      }
+    });
+
+    ui.viewport.addEventListener('pointerdown', onViewportPointerDown);
+    ui.viewport.addEventListener('pointermove', onViewportPointerMove);
+    ui.viewport.addEventListener('pointerup', onViewportPointerUp);
+    ui.viewport.addEventListener('pointercancel', onViewportPointerUp);
+    ui.viewport.addEventListener('wheel', function (event) {
+      event.preventDefault();
+      zoomAt(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
+    }, { passive: false });
+
+    ui.nodeLabel.addEventListener('focus', function () { editSnapshots.label = clone(model); });
+    ui.nodeLabel.addEventListener('input', function () {
+      if (!Model.getNode(model, selectedId)) return;
+      model = Model.updateNode(model, selectedId, { label: ui.nodeLabel.value });
+      renderCanvas();
+      scheduleSave();
+    });
+    ui.nodeLabel.addEventListener('change', function () { finishTextEdit('label'); });
+    ui.mapTitle.addEventListener('focus', function () { editSnapshots.title = clone(model); });
+    ui.mapTitle.addEventListener('input', function () {
+      model = Model.setTitle(model, ui.mapTitle.value);
+      document.title = model.title + ' – MindExplosion';
+      scheduleSave();
+    });
+    ui.mapTitle.addEventListener('change', function () { finishTextEdit('title'); });
+
+    ui.colorSwatches.forEach(function (swatch) {
+      swatch.addEventListener('click', function () {
+        if (!Model.getNode(model, selectedId)) return;
+        const next = Model.updateNode(model, selectedId, {
+          color: swatch.dataset.color,
+          textColor: swatch.dataset.text,
+          strokeColor: swatch.dataset.stroke
+        });
+        commit(next, selectedId);
+      });
+    });
+
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('beforeunload', saveLocal);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveLocal();
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    let saved = null;
+    let storageError = null;
+    let loadError = null;
+    try {
+      saved = localStorage.getItem(STORAGE_KEY);
+    } catch (error) {
+      storageError = error;
+      suppressSave = true;
+    }
+    if (saved) {
+      try {
+        model = await Model.parseDrawio(saved);
+      } catch (error) {
+        model = Model.createDemoModel();
+        suppressSave = true;
+        loadError = error;
+      }
+    } else {
+      model = Model.createDemoModel();
+    }
+    selectedId = model.nodes[0].id;
+    renderAll();
+    requestAnimationFrame(fitView);
+    if (loadError) {
+      setSaveStatus('Gespeicherte Karte nicht lesbar', 'error');
+      showToast('Die lokal gespeicherte Karte konnte nicht geladen werden. Es wurde eine Demo geöffnet; die fehlerhaften Daten wurden nicht überschrieben.', true);
+    } else if (storageError) {
+      setSaveStatus('Lokaler Speicher nicht verfügbar', 'error');
+      showToast('Der Browser blockiert den lokalen Speicher. Die App funktioniert weiterhin; sichere deine Karte als .drawio-Datei.', true);
+    }
+  }
+
+  init().catch(function (error) {
+    setSaveStatus('Anwendung konnte nicht starten', 'error');
+    showToast(error.message || 'MindExplosion konnte nicht gestartet werden.', true);
+  });
+})();

@@ -1,0 +1,113 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { deflateRawSync } = require('node:zlib');
+const modelApi = require('../model.js');
+
+test('demo model has a root and connected descendants', () => {
+  const model = modelApi.createDemoModel();
+  assert.equal(model.nodes.length, 5);
+  assert.equal(modelApi.getRoot(model, 'details').id, 'root');
+  assert.equal(modelApi.getDepth(model, 'details'), 2);
+  assert.equal(modelApi.getChildren(model, 'root').length, 3);
+});
+
+test('draw.io export and import preserve titles, labels, links and relative positions', async () => {
+  const model = modelApi.createDemoModel();
+  model.title = 'Produkt & Forschung <2026>';
+  const xml = modelApi.serializeDrawio(model);
+  assert.match(xml, /<mxfile[^>]*>/);
+  assert.match(xml, /<mxGraphModel[^>]*>/);
+  assert.match(xml, /Produkt &amp; Forschung &lt;2026&gt;/);
+
+  const imported = await modelApi.parseDrawio(xml);
+  assert.equal(imported.title, model.title);
+  assert.equal(imported.nodes.length, model.nodes.length);
+  for (const node of model.nodes) {
+    const copy = modelApi.getNode(imported, node.id);
+    assert.ok(copy);
+    assert.equal(copy.label, node.label);
+    assert.equal(copy.parentId, node.parentId);
+    const root = modelApi.getRoot(model, node.id);
+    const importedRoot = modelApi.getRoot(imported, node.id);
+    assert.ok(Math.abs((copy.x - importedRoot.x) - (node.x - root.x)) < 0.0001);
+    assert.ok(Math.abs((copy.y - importedRoot.y) - (node.y - root.y)) < 0.0001);
+  }
+});
+
+test('XML special characters and multiline labels survive a round trip', async () => {
+  let model = modelApi.createEmptyModel('root');
+  model = modelApi.updateNode(model, 'root', { label: 'A & <B> "Zitat"\nZweite Zeile' });
+  const imported = await modelApi.parseDrawio(modelApi.serializeDrawio(model));
+  assert.equal(imported.nodes[0].label, 'A & <B> "Zitat"\nZweite Zeile');
+});
+
+test('node updates are immutable and removal includes descendants', () => {
+  const original = modelApi.createDemoModel();
+  const updated = modelApi.updateNode(original, 'ideas', { label: 'Neu' });
+  assert.equal(original.nodes.find(node => node.id === 'ideas').label, 'Ideen sammeln');
+  assert.equal(updated.nodes.find(node => node.id === 'ideas').label, 'Neu');
+
+  const removed = modelApi.removeNode(updated, 'ideas');
+  assert.equal(modelApi.getNode(removed, 'ideas'), null);
+  assert.equal(modelApi.getNode(removed, 'details'), null);
+  assert.equal(removed.nodes.length, 3);
+});
+
+test('automatic layout places branches on opposite sides without moving the root', () => {
+  const model = modelApi.createDemoModel();
+  const root = modelApi.getNode(model, 'root');
+  const laidOut = modelApi.layoutModel(model);
+  const laidOutRoot = modelApi.getNode(laidOut, 'root');
+  assert.equal(laidOutRoot.x, root.x);
+  assert.equal(laidOutRoot.y, root.y);
+  assert.ok(modelApi.getNode(laidOut, 'ideas').x > laidOutRoot.x);
+  assert.ok(modelApi.getNode(laidOut, 'connections').x < laidOutRoot.x);
+  assert.ok(modelApi.getNode(laidOut, 'details').x > modelApi.getNode(laidOut, 'ideas').x);
+  assert.ok(laidOut.nodes.every(node => Number.isFinite(node.x) && Number.isFinite(node.y)));
+});
+
+test('HTML labels from diagrams.net are converted to plain multiline text', async () => {
+  const xml = `<?xml version="1.0"?><mxfile><diagram name="HTML"><mxGraphModel><root>
+    <mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="a" value="&lt;div&gt;&lt;b&gt;Idee&lt;/b&gt;&lt;br&gt;neu&lt;/div&gt;" vertex="1" parent="1">
+      <mxGeometry x="10" y="20" width="180" height="64" as="geometry"/>
+    </mxCell>
+  </root></mxGraphModel></diagram></mxfile>`;
+  const imported = await modelApi.parseDrawio(xml);
+  assert.equal(imported.nodes[0].label, 'Idee\nneu');
+  assert.equal(imported.nodes[0].x, 100);
+  assert.equal(imported.nodes[0].y, 52);
+});
+
+test('compressed draw.io diagrams can be imported', async () => {
+  const model = modelApi.createDemoModel();
+  model.title = 'Komprimiert';
+  const xml = modelApi.serializeDrawio(model);
+  const graph = xml.match(/<mxGraphModel\b[\s\S]*?<\/mxGraphModel>/)[0];
+  const compressed = deflateRawSync(Buffer.from(encodeURIComponent(graph), 'utf8')).toString('base64');
+  const wrapped = `<mxfile><diagram name="Komprimiert">${compressed}</diagram></mxfile>`;
+  const imported = await modelApi.parseDrawio(wrapped);
+  assert.equal(imported.title, 'Komprimiert');
+  assert.equal(imported.nodes.length, model.nodes.length);
+  assert.equal(modelApi.getNode(imported, 'details').parentId, 'ideas');
+});
+
+test('cyclic draw.io edges do not create cyclic mindmap parents', async () => {
+  const xml = `<mxfile><diagram name="Kreis"><mxGraphModel><root>
+    <mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="a" value="A" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+    <mxCell id="b" value="B" vertex="1" parent="1"><mxGeometry x="200" y="0" width="100" height="50" as="geometry"/></mxCell>
+    <mxCell id="e1" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e2" edge="1" parent="1" source="b" target="a"><mxGeometry relative="1" as="geometry"/></mxCell>
+  </root></mxGraphModel></diagram></mxfile>`;
+  const imported = await modelApi.parseDrawio(xml);
+  assert.equal(modelApi.getNode(imported, 'b').parentId, 'a');
+  assert.equal(modelApi.getNode(imported, 'a').parentId, null);
+});
+
+test('invalid input reports a useful error code', async () => {
+  await assert.rejects(modelApi.parseDrawio(''), error => error.code === 'INVALID_DRAWIO');
+  await assert.rejects(modelApi.parseDrawio('<mxfile/>'), error => error.code === 'INVALID_DRAWIO');
+});

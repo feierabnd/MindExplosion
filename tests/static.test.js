@@ -1,0 +1,41 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+test('all scripts and stylesheets are local portable files', () => {
+  const assets = [...html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(assets.length >= 3);
+  for (const asset of assets) {
+    assert.doesNotMatch(asset, /^(?:https?:)?\/\//);
+    assert.ok(fs.existsSync(path.join(root, asset)), asset);
+  }
+  assert.doesNotMatch(app, /\bfetch\s*\(/);
+});
+
+test('every element referenced by the app exists in the HTML', () => {
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+  const references = [...app.matchAll(/byId\('([^']+)'\)/g)].map(match => match[1]);
+  assert.ok(references.length > 20);
+  for (const id of references) assert.ok(ids.has(id), `Missing element #${id}`);
+});
+
+test('every icon reference has a local symbol', () => {
+  const symbols = new Set([...html.matchAll(/<symbol id="([^"]+)"/g)].map(match => match[1]));
+  const uses = [...html.matchAll(/<use href="#([^"]+)"/g)].map(match => match[1]);
+  assert.ok(uses.length >= 10);
+  for (const id of uses) assert.ok(symbols.has(id), `Missing symbol #${id}`);
+});
+
+test('the app provides draw.io import, export and local persistence', () => {
+  assert.match(html, /accept="\.drawio,\.xml/);
+  assert.match(app, /localStorage\.setItem\(STORAGE_KEY, Model\.serializeDrawio\(model\)\)/);
+  assert.match(app, /link\.download = slugify\(model\.title\) \+ '\.drawio'/);
+  assert.match(app, /Model\.parseDrawio\(xml\)/);
+});
