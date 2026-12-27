@@ -38,7 +38,7 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 
 Ein normaler Klick auf ein Item öffnet eine schwebende **Item-Card** mit:
 
-- Bezeichnung, Ebene, übergeordnetem Item und Anzahl direkter Unterpunkte
+- Bezeichnung mit separatem Scrollbereich für lange Texte, Ebene, übergeordnetem Item und Anzahl direkter Unterpunkte
 - Hintergrundfarbe, Bild und klickbarem Link
 - aufklappbaren technischen Details zu Position, Größe, Ausrichtung und Textfarbe
 - Aktionen zum Bearbeiten sowie zum Öffnen der Bild- und Link-Editoren

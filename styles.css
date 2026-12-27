@@ -486,12 +486,33 @@ textarea:focus-visible,
 }
 
 .item-card-header h2 {
+  max-height: 104px;
   margin: 3px 0 0;
+  padding-right: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
   color: #1e293b;
   font-size: 16px;
   line-height: 1.3;
   letter-spacing: -0.02em;
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.item-card-header h2::-webkit-scrollbar {
+  width: 6px;
+}
+
+.item-card-header h2::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+}
+
+.item-card-header h2::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .item-card-kicker {

@@ -8,6 +8,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
 
 test('all scripts and stylesheets are local portable files', () => {
   const assets = [...html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"/g)].map(match => match[1]);
@@ -66,6 +67,12 @@ test('clicking an item opens a card with all item details', () => {
   assert.match(app, /function renderItemCard\(\)/);
   assert.match(app, /function editSelectedItem\(\)/);
   assert.match(app, /suppressClickUntil = Date\.now\(\) \+ 250/);
+});
+
+test('item card title and body have independent vertical scrolling', () => {
+  assert.match(styles, /\.item-card-header h2\s*\{[^}]*max-height:\s*104px;[^}]*overflow-y:\s*auto;/s);
+  assert.match(styles, /\.item-card-header h2\s*\{[^}]*overscroll-behavior:\s*contain;/s);
+  assert.match(styles, /\.item-card-body\s*\{[^}]*overflow-y:\s*auto;/s);
 });
 
 test('viewport supports wheel and two-finger pinch zoom', () => {
