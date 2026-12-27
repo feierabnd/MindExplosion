@@ -115,28 +115,6 @@
           </div>
         </section>
 
-        <section class="inspector-section item-media-section">
-          <div class="section-heading">
-            <h2>Bild und Link</h2>
-            <span id="media-status" class="selection-badge">Keine Extras</span>
-          </div>
-          <div id="image-preview" class="image-preview" hidden>
-            <img id="image-preview-image" alt="Bildvorschau">
-            <button id="remove-image" class="button button-danger" type="button">Bild entfernen</button>
-          </div>
-          <button id="choose-image" class="button button-secondary button-wide" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span id="choose-image-label">Bild hinzufügen</span>
-          </button>
-          <label class="field-label" for="item-link">Link</label>
-          <div class="link-input-row">
-            <input id="item-link" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off">
-            <button id="open-link" class="icon-button" type="button" title="Link öffnen" aria-label="Link öffnen" disabled>
-              <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
-            </button>
-          </div>
-          <button id="remove-link" class="button button-danger button-wide" type="button" hidden>Link entfernen</button>
-        </section>
-
         <section class="inspector-section shortcuts-section">
           <h2>Tastenkürzel</h2>
           <dl class="shortcuts">
@@ -157,9 +135,74 @@
 
     <footer class="statusbar">
       <div class="save-status" data-state="saved"><span class="status-dot" aria-hidden="true"></span><span id="save-status-text">Lokal gespeichert</span></div>
+      <div class="footer-actions" role="group" aria-label="Bild und Link für das ausgewählte Item">
+        <button id="footer-image" class="footer-action" type="button" title="Bild hinzufügen" aria-label="Bild hinzufügen">
+          <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="footer-action-dot" aria-hidden="true"></span>
+        </button>
+        <button id="footer-link" class="footer-action" type="button" title="Link hinzufügen" aria-label="Link hinzufügen">
+          <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span class="footer-action-dot" aria-hidden="true"></span>
+        </button>
+      </div>
       <div class="status-meta"><span id="node-count">0 Ideen</span><span class="status-divider">·</span><span>draw.io Format</span></div>
     </footer>
   </div>
+
+  <dialog id="image-dialog" class="settings-dialog media-dialog" aria-labelledby="image-dialog-title">
+    <div class="settings-form">
+      <header class="settings-header">
+        <div><span class="settings-kicker">Item-Ausstattung</span><h2 id="image-dialog-title">Bild</h2></div>
+        <button id="close-image-dialog" class="icon-button" type="button" aria-label="Bildeditor schließen" title="Schließen">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="settings-content">
+        <section class="settings-section">
+          <h3>Bild zum Item</h3>
+          <p id="image-item-label" class="media-item-name"></p>
+          <p>PNG, JPEG, WebP oder GIF bis 10 MB. Das Bild wird verkleinert und direkt in der Mindmap eingebettet.</p>
+          <div id="image-preview" class="image-preview" hidden>
+            <img id="image-preview-image" alt="Bildvorschau">
+            <button id="remove-image" class="button button-danger" type="button">Bild entfernen</button>
+          </div>
+          <button id="choose-image" class="button button-secondary button-wide" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span id="choose-image-label">Bild hinzufügen</span>
+          </button>
+        </section>
+      </div>
+      <footer class="settings-footer media-dialog-footer">
+        <button id="done-image-dialog" class="button button-primary" type="button">Fertig</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="link-dialog" class="settings-dialog media-dialog" aria-labelledby="link-dialog-title">
+    <div class="settings-form">
+      <header class="settings-header">
+        <div><span class="settings-kicker">Item-Ausstattung</span><h2 id="link-dialog-title">Link</h2></div>
+        <button id="close-link-dialog" class="icon-button" type="button" aria-label="Linkeditor schließen" title="Schließen">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="settings-content">
+        <section class="settings-section">
+          <h3>Link zum Item</h3>
+          <p id="link-item-label" class="media-item-name"></p>
+          <p>HTTP, HTTPS und Mailto sind erlaubt. Ohne Protokoll wird automatisch HTTPS ergänzt.</p>
+          <label class="field-label" for="item-link">Link-Adresse</label>
+          <div class="link-input-row">
+            <input id="item-link" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off">
+            <button id="open-link" class="icon-button" type="button" title="Link öffnen" aria-label="Link öffnen" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
+            </button>
+          </div>
+          <button id="remove-link" class="button button-danger button-wide" type="button" hidden>Link entfernen</button>
+        </section>
+      </div>
+      <footer class="settings-footer media-dialog-footer">
+        <button id="done-link-dialog" class="button button-primary" type="button">Fertig</button>
+      </footer>
+    </div>
+  </dialog>
 
   <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" aria-describedby="element-colors-description">
     <form id="settings-form" class="settings-form">

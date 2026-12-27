@@ -34,11 +34,11 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 
 ## Bilder und Links
 
-Ein Item auswählen und im Inspector den Bereich **„Bild und Link“** öffnen:
+Ein Item auswählen und in der **unteren Statusleiste** das **Bild-Icon** oder **Link-Icon** antippen. Erst dann öffnet sich der jeweilige Editor; der Inspector bleibt dadurch frei. Ein kleiner Punkt am Icon zeigt, dass das Item bereits ein Bild oder einen Link besitzt.
 
-- **Bild hinzufügen/ändern** akzeptiert PNG, JPEG, WebP und GIF bis 10 MB. Das Bild wird auf höchstens 512 × 512 Pixel verkleinert und als JPEG-Data-URL direkt in der Mindmap eingebettet – ohne Cloud oder externe Bild-URL.
-- Unter **Link** sind HTTP, HTTPS und Mailto erlaubt. Fehlt das Protokoll, wird automatisch `https://` ergänzt. Die Übernahme erfolgt mit `Enter` oder beim Verlassen des Feldes.
-- Das **↗-Symbol** am Item öffnet den Link in einem neuen Tab. Bild und Link lassen sich separat wieder entfernen.
+- Der **Bildeditor** akzeptiert PNG, JPEG, WebP und GIF bis 10 MB. Das Bild wird auf höchstens 512 × 512 Pixel verkleinert und als JPEG-Data-URL direkt in der Mindmap eingebettet – ohne Cloud oder externe Bild-URL.
+- Im **Linkeditor** sind HTTP, HTTPS und Mailto erlaubt. Fehlt das Protokoll, wird automatisch `https://` ergänzt. Die Übernahme erfolgt mit `Enter` oder beim Verlassen des Feldes.
+- Das **↗-Symbol** am Item öffnet den Link direkt in einem neuen Tab. Bild und Link lassen sich in ihren Dialogen separat wieder entfernen.
 
 Eingebettete Bilder vergrößern die draw.io-Datei und den benötigten lokalen Browserspeicher. Bei vielen oder großen Bildern ist ein regelmäßiger Export als Sicherungskopie wichtig.
 

@@ -619,8 +619,22 @@ textarea:focus-visible,
   text-decoration: underline;
 }
 
-.item-media-section .section-heading {
-  margin-bottom: 12px;
+.settings-section .media-item-name {
+  display: block;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+
+.settings-footer.media-dialog-footer {
+  justify-content: flex-end;
 }
 
 .image-preview {
@@ -923,15 +937,68 @@ kbd {
 .statusbar {
   position: relative;
   z-index: 20;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  min-height: 30px;
-  padding: 5px 16px;
+  min-height: 36px;
+  padding: 4px 16px;
   color: #64748b;
   font-size: 10px;
   background: #fff;
   border-top: 1px solid var(--border);
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.footer-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #64748b;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.footer-action:hover:not(:disabled) {
+  color: #334155;
+  background: #f1f5f9;
+}
+
+.footer-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.footer-action.has-value {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: #e0e7ff;
+}
+
+.footer-action-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border: 1px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.footer-action.has-value .footer-action-dot {
+  opacity: 1;
 }
 
 .save-status,
@@ -939,6 +1006,20 @@ kbd {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+
+.save-status {
+  min-width: 0;
+}
+
+#save-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-meta {
+  justify-self: end;
 }
 
 .status-dot {
@@ -1106,8 +1187,10 @@ kbd {
   }
 
   .inspector {
-    display: block;
-    max-height: min(340px, 42dvh);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    max-height: 218px;
     padding: 12px;
     overflow-y: auto;
     border-top: 1px solid var(--border);
@@ -1127,15 +1210,6 @@ kbd {
   .level-color-note,
   .portability-card {
     display: none;
-  }
-
-  .item-media-section {
-    padding-top: 14px;
-    margin-top: 14px;
-  }
-
-  .item-media-section .section-heading {
-    display: flex;
   }
 
   .selection-section .field-label {
@@ -1200,6 +1274,16 @@ kbd {
   .settings-footer-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .footer-action {
+    width: 34px;
+    height: 34px;
+  }
+
+  .status-meta .status-divider,
+  .status-meta span:last-child {
+    display: none;
   }
 
   .statusbar {
@@ -1341,28 +1425,6 @@ kbd {
           </div>
         </section>
 
-        <section class="inspector-section item-media-section">
-          <div class="section-heading">
-            <h2>Bild und Link</h2>
-            <span id="media-status" class="selection-badge">Keine Extras</span>
-          </div>
-          <div id="image-preview" class="image-preview" hidden>
-            <img id="image-preview-image" alt="Bildvorschau">
-            <button id="remove-image" class="button button-danger" type="button">Bild entfernen</button>
-          </div>
-          <button id="choose-image" class="button button-secondary button-wide" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span id="choose-image-label">Bild hinzufügen</span>
-          </button>
-          <label class="field-label" for="item-link">Link</label>
-          <div class="link-input-row">
-            <input id="item-link" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off">
-            <button id="open-link" class="icon-button" type="button" title="Link öffnen" aria-label="Link öffnen" disabled>
-              <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
-            </button>
-          </div>
-          <button id="remove-link" class="button button-danger button-wide" type="button" hidden>Link entfernen</button>
-        </section>
-
         <section class="inspector-section shortcuts-section">
           <h2>Tastenkürzel</h2>
           <dl class="shortcuts">
@@ -1383,9 +1445,74 @@ kbd {
 
     <footer class="statusbar">
       <div class="save-status" data-state="saved"><span class="status-dot" aria-hidden="true"></span><span id="save-status-text">Lokal gespeichert</span></div>
+      <div class="footer-actions" role="group" aria-label="Bild und Link für das ausgewählte Item">
+        <button id="footer-image" class="footer-action" type="button" title="Bild hinzufügen" aria-label="Bild hinzufügen">
+          <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="footer-action-dot" aria-hidden="true"></span>
+        </button>
+        <button id="footer-link" class="footer-action" type="button" title="Link hinzufügen" aria-label="Link hinzufügen">
+          <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span class="footer-action-dot" aria-hidden="true"></span>
+        </button>
+      </div>
       <div class="status-meta"><span id="node-count">0 Ideen</span><span class="status-divider">·</span><span>draw.io Format</span></div>
     </footer>
   </div>
+
+  <dialog id="image-dialog" class="settings-dialog media-dialog" aria-labelledby="image-dialog-title">
+    <div class="settings-form">
+      <header class="settings-header">
+        <div><span class="settings-kicker">Item-Ausstattung</span><h2 id="image-dialog-title">Bild</h2></div>
+        <button id="close-image-dialog" class="icon-button" type="button" aria-label="Bildeditor schließen" title="Schließen">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="settings-content">
+        <section class="settings-section">
+          <h3>Bild zum Item</h3>
+          <p id="image-item-label" class="media-item-name"></p>
+          <p>PNG, JPEG, WebP oder GIF bis 10 MB. Das Bild wird verkleinert und direkt in der Mindmap eingebettet.</p>
+          <div id="image-preview" class="image-preview" hidden>
+            <img id="image-preview-image" alt="Bildvorschau">
+            <button id="remove-image" class="button button-danger" type="button">Bild entfernen</button>
+          </div>
+          <button id="choose-image" class="button button-secondary button-wide" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span id="choose-image-label">Bild hinzufügen</span>
+          </button>
+        </section>
+      </div>
+      <footer class="settings-footer media-dialog-footer">
+        <button id="done-image-dialog" class="button button-primary" type="button">Fertig</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="link-dialog" class="settings-dialog media-dialog" aria-labelledby="link-dialog-title">
+    <div class="settings-form">
+      <header class="settings-header">
+        <div><span class="settings-kicker">Item-Ausstattung</span><h2 id="link-dialog-title">Link</h2></div>
+        <button id="close-link-dialog" class="icon-button" type="button" aria-label="Linkeditor schließen" title="Schließen">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="settings-content">
+        <section class="settings-section">
+          <h3>Link zum Item</h3>
+          <p id="link-item-label" class="media-item-name"></p>
+          <p>HTTP, HTTPS und Mailto sind erlaubt. Ohne Protokoll wird automatisch HTTPS ergänzt.</p>
+          <label class="field-label" for="item-link">Link-Adresse</label>
+          <div class="link-input-row">
+            <input id="item-link" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off">
+            <button id="open-link" class="icon-button" type="button" title="Link öffnen" aria-label="Link öffnen" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
+            </button>
+          </div>
+          <button id="remove-link" class="button button-danger button-wide" type="button" hidden>Link entfernen</button>
+        </section>
+      </div>
+      <footer class="settings-footer media-dialog-footer">
+        <button id="done-link-dialog" class="button button-primary" type="button">Fertig</button>
+      </footer>
+    </div>
+  </dialog>
 
   <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" aria-describedby="element-colors-description">
     <form id="settings-form" class="settings-form">
@@ -1986,7 +2113,16 @@ kbd {
     removeImage: byId('remove-image'),
     chooseImage: byId('choose-image'),
     chooseImageLabel: byId('choose-image-label'),
-    mediaStatus: byId('media-status'),
+    footerImage: byId('footer-image'),
+    footerLink: byId('footer-link'),
+    imageDialog: byId('image-dialog'),
+    closeImageDialog: byId('close-image-dialog'),
+    doneImageDialog: byId('done-image-dialog'),
+    imageItemLabel: byId('image-item-label'),
+    linkDialog: byId('link-dialog'),
+    closeLinkDialog: byId('close-link-dialog'),
+    doneLinkDialog: byId('done-link-dialog'),
+    linkItemLabel: byId('link-item-label'),
     itemLink: byId('item-link'),
     openLink: byId('open-link'),
     removeLink: byId('remove-link'),
@@ -2238,15 +2374,25 @@ kbd {
   function renderMedia(node) {
     const hasImage = Boolean(node && node.image);
     const hasLink = Boolean(node && node.link);
+    const itemName = node ? node.label || 'Idee ohne Text' : 'Kein Item ausgewählt';
     ui.chooseImage.disabled = !node;
     ui.itemLink.disabled = !node;
     ui.openLink.disabled = !hasLink;
     ui.removeImage.disabled = !hasImage;
     ui.removeLink.disabled = !hasLink;
+    ui.footerImage.disabled = !node;
+    ui.footerLink.disabled = !node;
     ui.imagePreview.hidden = !hasImage;
     ui.removeLink.hidden = !hasLink;
     ui.chooseImageLabel.textContent = hasImage ? 'Bild ändern' : 'Bild hinzufügen';
-    ui.mediaStatus.textContent = hasImage && hasLink ? 'Bild + Link' : hasImage ? 'Bild' : hasLink ? 'Link' : 'Keine Extras';
+    ui.imageItemLabel.textContent = itemName;
+    ui.linkItemLabel.textContent = itemName;
+    ui.footerImage.classList.toggle('has-value', hasImage);
+    ui.footerLink.classList.toggle('has-value', hasLink);
+    ui.footerImage.title = hasImage ? 'Bild ändern' : 'Bild hinzufügen';
+    ui.footerImage.setAttribute('aria-label', ui.footerImage.title);
+    ui.footerLink.title = hasLink ? 'Link bearbeiten' : 'Link hinzufügen';
+    ui.footerLink.setAttribute('aria-label', ui.footerLink.title);
     if (hasImage) ui.imagePreviewImage.src = node.image;
     else ui.imagePreviewImage.removeAttribute('src');
     if (document.activeElement !== ui.itemLink) ui.itemLink.value = hasLink ? node.link : '';
@@ -2432,6 +2578,20 @@ kbd {
     } finally {
       ui.fileInput.value = '';
     }
+  }
+
+  function openMediaDialog(dialog) {
+    const node = Model.getNode(model, selectedId);
+    if (!node) return;
+    renderMedia(node);
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeMediaDialog(dialog) {
+    if (!dialog.hasAttribute('open')) return;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
   }
 
   function openItemLink(id) {
@@ -2761,6 +2921,17 @@ kbd {
     ui.addChild.addEventListener('click', addChild);
     ui.addSibling.addEventListener('click', addSibling);
     ui.deleteNode.addEventListener('click', deleteSelected);
+    ui.footerImage.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
+    ui.footerLink.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
+    ui.closeImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
+    ui.doneImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
+    ui.closeLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
+    ui.doneLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
+    [ui.imageDialog, ui.linkDialog].forEach(function (dialog) {
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) closeMediaDialog(dialog);
+      });
+    });
     ui.chooseImage.addEventListener('click', function () { ui.imageInput.click(); });
     ui.imageInput.addEventListener('change', handleImageFile);
     ui.removeImage.addEventListener('click', removeItemImage);

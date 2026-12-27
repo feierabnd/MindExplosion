@@ -42,9 +42,16 @@ test('the app provides draw.io import, export and local persistence', () => {
   assert.match(app, /Model\.parseDrawio\(xml\)/);
 });
 
-test('items provide embedded image and safe link editing', () => {
+test('items provide footer-launched image and safe link editors', () => {
   assert.match(html, /id="image-input"[^>]*accept="image\/png/);
   assert.match(html, /id="item-link"/);
+  assert.match(html, /id="footer-image"/);
+  assert.match(html, /id="footer-link"/);
+  assert.match(html, /id="image-dialog"/);
+  assert.match(html, /id="link-dialog"/);
+  assert.doesNotMatch(html, /item-media-section/);
+  assert.match(app, /openMediaDialog\(ui\.imageDialog\)/);
+  assert.match(app, /openMediaDialog\(ui\.linkDialog\)/);
   assert.match(app, /canvas\.toDataURL\('image\/jpeg'/);
   assert.match(app, /Model\.normalizeLink\(value\)/);
   assert.match(app, /window\.open\(node\.link, '_blank', 'noopener,noreferrer'\)/);

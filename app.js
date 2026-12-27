@@ -24,7 +24,16 @@
     removeImage: byId('remove-image'),
     chooseImage: byId('choose-image'),
     chooseImageLabel: byId('choose-image-label'),
-    mediaStatus: byId('media-status'),
+    footerImage: byId('footer-image'),
+    footerLink: byId('footer-link'),
+    imageDialog: byId('image-dialog'),
+    closeImageDialog: byId('close-image-dialog'),
+    doneImageDialog: byId('done-image-dialog'),
+    imageItemLabel: byId('image-item-label'),
+    linkDialog: byId('link-dialog'),
+    closeLinkDialog: byId('close-link-dialog'),
+    doneLinkDialog: byId('done-link-dialog'),
+    linkItemLabel: byId('link-item-label'),
     itemLink: byId('item-link'),
     openLink: byId('open-link'),
     removeLink: byId('remove-link'),
@@ -276,15 +285,25 @@
   function renderMedia(node) {
     const hasImage = Boolean(node && node.image);
     const hasLink = Boolean(node && node.link);
+    const itemName = node ? node.label || 'Idee ohne Text' : 'Kein Item ausgewählt';
     ui.chooseImage.disabled = !node;
     ui.itemLink.disabled = !node;
     ui.openLink.disabled = !hasLink;
     ui.removeImage.disabled = !hasImage;
     ui.removeLink.disabled = !hasLink;
+    ui.footerImage.disabled = !node;
+    ui.footerLink.disabled = !node;
     ui.imagePreview.hidden = !hasImage;
     ui.removeLink.hidden = !hasLink;
     ui.chooseImageLabel.textContent = hasImage ? 'Bild ändern' : 'Bild hinzufügen';
-    ui.mediaStatus.textContent = hasImage && hasLink ? 'Bild + Link' : hasImage ? 'Bild' : hasLink ? 'Link' : 'Keine Extras';
+    ui.imageItemLabel.textContent = itemName;
+    ui.linkItemLabel.textContent = itemName;
+    ui.footerImage.classList.toggle('has-value', hasImage);
+    ui.footerLink.classList.toggle('has-value', hasLink);
+    ui.footerImage.title = hasImage ? 'Bild ändern' : 'Bild hinzufügen';
+    ui.footerImage.setAttribute('aria-label', ui.footerImage.title);
+    ui.footerLink.title = hasLink ? 'Link bearbeiten' : 'Link hinzufügen';
+    ui.footerLink.setAttribute('aria-label', ui.footerLink.title);
     if (hasImage) ui.imagePreviewImage.src = node.image;
     else ui.imagePreviewImage.removeAttribute('src');
     if (document.activeElement !== ui.itemLink) ui.itemLink.value = hasLink ? node.link : '';
@@ -470,6 +489,20 @@
     } finally {
       ui.fileInput.value = '';
     }
+  }
+
+  function openMediaDialog(dialog) {
+    const node = Model.getNode(model, selectedId);
+    if (!node) return;
+    renderMedia(node);
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeMediaDialog(dialog) {
+    if (!dialog.hasAttribute('open')) return;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
   }
 
   function openItemLink(id) {
@@ -799,6 +832,17 @@
     ui.addChild.addEventListener('click', addChild);
     ui.addSibling.addEventListener('click', addSibling);
     ui.deleteNode.addEventListener('click', deleteSelected);
+    ui.footerImage.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
+    ui.footerLink.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
+    ui.closeImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
+    ui.doneImageDialog.addEventListener('click', function () { closeMediaDialog(ui.imageDialog); });
+    ui.closeLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
+    ui.doneLinkDialog.addEventListener('click', function () { closeMediaDialog(ui.linkDialog); });
+    [ui.imageDialog, ui.linkDialog].forEach(function (dialog) {
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) closeMediaDialog(dialog);
+      });
+    });
     ui.chooseImage.addEventListener('click', function () { ui.imageInput.click(); });
     ui.imageInput.addEventListener('change', handleImageFile);
     ui.removeImage.addEventListener('click', removeItemImage);
