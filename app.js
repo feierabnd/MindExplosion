@@ -18,6 +18,16 @@
     saveStatus: document.querySelector('.save-status'),
     saveStatusText: byId('save-status-text'),
     fileInput: byId('file-input'),
+    imageInput: byId('image-input'),
+    imagePreview: byId('image-preview'),
+    imagePreviewImage: byId('image-preview-image'),
+    removeImage: byId('remove-image'),
+    chooseImage: byId('choose-image'),
+    chooseImageLabel: byId('choose-image-label'),
+    mediaStatus: byId('media-status'),
+    itemLink: byId('item-link'),
+    openLink: byId('open-link'),
+    removeLink: byId('remove-link'),
     toast: byId('toast'),
     newMap: byId('new-map'),
     openMap: byId('open-map'),
@@ -191,7 +201,8 @@
       const root = Model.getRoot(model, node.id);
       const isRoot = root && root.id === node.id;
       const selected = node.id === selectedId;
-      element.className = 'mind-node' + (isRoot ? ' is-root' : '') + (selected ? ' is-selected' : '');
+      element.className = 'mind-node' + (isRoot ? ' is-root' : '') + (selected ? ' is-selected' : '') +
+        (node.image ? ' has-image' : '') + (node.link ? ' has-link' : '');
       element.dataset.id = node.id;
       element.style.left = (node.x - node.width / 2) + 'px';
       element.style.top = (node.y - node.height / 2) + 'px';
@@ -205,10 +216,29 @@
       element.setAttribute('aria-pressed', String(selected));
       element.setAttribute('aria-label', node.label || 'Idee ohne Text');
       element.title = 'Doppelklick zum Bearbeiten';
+      if (node.image) {
+        const image = document.createElement('img');
+        image.className = 'node-image';
+        image.src = node.image;
+        image.alt = '';
+        image.draggable = false;
+        element.appendChild(image);
+      }
       const label = document.createElement('span');
       label.className = 'node-label' + (node.label ? '' : ' is-placeholder');
       label.textContent = node.label || 'Idee ohne Text';
       element.appendChild(label);
+      if (node.link) {
+        const link = document.createElement('span');
+        link.className = 'node-link-indicator';
+        link.dataset.linkId = node.id;
+        link.textContent = '↗';
+        link.title = node.link;
+        link.tabIndex = 0;
+        link.setAttribute('role', 'button');
+        link.setAttribute('aria-label', 'Link öffnen: ' + node.link);
+        element.appendChild(link);
+      }
       return element;
     });
     ui.nodesLayer.replaceChildren.apply(ui.nodesLayer, elements);
@@ -232,6 +262,7 @@
     ui.addChild.disabled = disabled;
     ui.addSibling.disabled = disabled;
     ui.deleteNode.disabled = disabled || model.nodes.length === 1;
+    renderMedia(node);
     if (!node) {
       ui.selectionDepth.textContent = 'Keine Auswahl';
       if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = '';
@@ -240,6 +271,23 @@
     const depth = Model.getDepth(model, node.id);
     ui.selectionDepth.textContent = depth === 0 ? 'Hauptthema' : 'Ebene ' + (depth + 1);
     if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = node.label;
+  }
+
+  function renderMedia(node) {
+    const hasImage = Boolean(node && node.image);
+    const hasLink = Boolean(node && node.link);
+    ui.chooseImage.disabled = !node;
+    ui.itemLink.disabled = !node;
+    ui.openLink.disabled = !hasLink;
+    ui.removeImage.disabled = !hasImage;
+    ui.removeLink.disabled = !hasLink;
+    ui.imagePreview.hidden = !hasImage;
+    ui.removeLink.hidden = !hasLink;
+    ui.chooseImageLabel.textContent = hasImage ? 'Bild ändern' : 'Bild hinzufügen';
+    ui.mediaStatus.textContent = hasImage && hasLink ? 'Bild + Link' : hasImage ? 'Bild' : hasLink ? 'Link' : 'Keine Extras';
+    if (hasImage) ui.imagePreviewImage.src = node.image;
+    else ui.imagePreviewImage.removeAttribute('src');
+    if (document.activeElement !== ui.itemLink) ui.itemLink.value = hasLink ? node.link : '';
   }
 
   function updateStats() {
@@ -424,6 +472,114 @@
     }
   }
 
+  function openItemLink(id) {
+    const node = Model.getNode(model, id || selectedId);
+    if (!node || !node.link) {
+      showToast('Für dieses Item ist kein Link hinterlegt.', true);
+      return;
+    }
+    window.open(node.link, '_blank', 'noopener,noreferrer');
+  }
+
+  function removeItemImage() {
+    const node = Model.getNode(model, selectedId);
+    if (!node || !node.image) return;
+    commit(Model.updateNode(model, node.id, { image: '' }), node.id);
+    showToast('Bild entfernt.');
+  }
+
+  function removeItemLink() {
+    const node = Model.getNode(model, selectedId);
+    if (!node || !node.link) return;
+    commit(Model.updateNode(model, node.id, { link: '' }), node.id);
+    showToast('Link entfernt.');
+  }
+
+  function applyItemLink() {
+    const node = Model.getNode(model, selectedId);
+    if (!node) return;
+    const value = ui.itemLink.value.trim();
+    const link = Model.normalizeLink(value);
+    if (value && !link) {
+      showToast('Bitte einen gültigen HTTP-, HTTPS- oder Mailto-Link eingeben.', true);
+      renderMedia(node);
+      return;
+    }
+    if (link === node.link) {
+      renderMedia(node);
+      return;
+    }
+    commit(Model.updateNode(model, node.id, { link }), node.id);
+    showToast(link ? 'Link gespeichert.' : 'Link entfernt.');
+  }
+
+  function resizeImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\/(?:png|jpeg|webp|gif)$/.test(file.type)) {
+        reject(new Error('Bitte eine PNG-, JPEG-, WebP- oder GIF-Datei auswählen.'));
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        reject(new Error('Das Bild darf höchstens 10 MB groß sein.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Die Bilddatei konnte nicht gelesen werden.')); };
+      reader.onload = function () {
+        const image = new Image();
+        image.onerror = function () { reject(new Error('Das Bildformat wird nicht unterstützt.')); };
+        image.onload = function () {
+          try {
+            const width = image.naturalWidth || image.width;
+            const height = image.naturalHeight || image.height;
+            if (!width || !height) throw new Error('Das Bild enthält keine gültigen Abmessungen.');
+            const scale = Math.min(1, 512 / Math.max(width, height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Die Bildverarbeitung wird von diesem Browser nicht unterstützt.');
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            let quality = 0.84;
+            let data = canvas.toDataURL('image/jpeg', quality);
+            while (data.length > 1000000 && quality > 0.55) {
+              quality -= 0.08;
+              data = canvas.toDataURL('image/jpeg', quality);
+            }
+            if (!Model.normalizeImage(data)) throw new Error('Das Bild ist nach der Verkleinerung immer noch zu groß.');
+            resolve(data);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleImageFile() {
+    const file = ui.imageInput.files && ui.imageInput.files[0];
+    if (!file) return;
+    const nodeId = selectedId;
+    ui.chooseImage.disabled = true;
+    setSaveStatus('Bild wird verarbeitet …', 'saving');
+    try {
+      const image = await resizeImage(file);
+      if (!Model.getNode(model, nodeId)) return;
+      commit(Model.updateNode(model, nodeId, { image }), selectedId);
+      showToast('Bild gespeichert.');
+    } catch (error) {
+      setSaveStatus('Bild konnte nicht hinzugefügt werden', 'error');
+      showToast(error.message || 'Das Bild konnte nicht hinzugefügt werden.', true);
+    } finally {
+      ui.imageInput.value = '';
+      renderMedia(Model.getNode(model, selectedId));
+    }
+  }
+
   function finishTextEdit(kind) {
     const snapshot = editSnapshots[kind];
     editSnapshots[kind] = null;
@@ -439,6 +595,7 @@
     const element = event.target.closest('.mind-node');
     if (!element || event.button !== 0) return;
     event.stopPropagation();
+    if (event.target.closest('.node-link-indicator')) return;
     const id = element.dataset.id;
     selectNode(id);
     ui.viewport.focus({ preventScroll: true });
@@ -642,13 +799,33 @@
     ui.addChild.addEventListener('click', addChild);
     ui.addSibling.addEventListener('click', addSibling);
     ui.deleteNode.addEventListener('click', deleteSelected);
+    ui.chooseImage.addEventListener('click', function () { ui.imageInput.click(); });
+    ui.imageInput.addEventListener('change', handleImageFile);
+    ui.removeImage.addEventListener('click', removeItemImage);
+    ui.itemLink.addEventListener('change', applyItemLink);
+    ui.itemLink.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        ui.itemLink.blur();
+      }
+    });
+    ui.openLink.addEventListener('click', function () { openItemLink(selectedId); });
+    ui.removeLink.addEventListener('click', removeItemLink);
     ui.zoomIn.addEventListener('click', function () { zoomAt(1.2); });
     ui.zoomOut.addEventListener('click', function () { zoomAt(1 / 1.2); });
     ui.zoomFit.addEventListener('click', fitView);
     ui.zoomLevel.addEventListener('click', fitView);
 
     ui.nodesLayer.addEventListener('pointerdown', onNodePointerDown);
+    ui.nodesLayer.addEventListener('click', function (event) {
+      const indicator = event.target.closest('.node-link-indicator');
+      if (!indicator) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openItemLink(indicator.dataset.linkId);
+    });
     ui.nodesLayer.addEventListener('dblclick', function (event) {
+      if (event.target.closest('.node-link-indicator')) return;
       const element = event.target.closest('.mind-node');
       if (!element) return;
       event.preventDefault();
@@ -658,6 +835,13 @@
     });
     ui.nodesLayer.addEventListener('dragstart', function (event) { event.preventDefault(); });
     ui.nodesLayer.addEventListener('keydown', function (event) {
+      const indicator = event.target.closest('.node-link-indicator');
+      if (indicator && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        event.stopPropagation();
+        openItemLink(indicator.dataset.linkId);
+        return;
+      }
       const element = event.target.closest('.mind-node');
       if (element && event.key === ' ') {
         event.preventDefault();

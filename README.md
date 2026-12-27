@@ -20,6 +20,7 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 
 - Ideen als Unterpunkte oder auf gleicher Ebene anlegen
 - Bezeichnungen bearbeiten
+- Bilder und klickbare Links pro Item
 - Aktueller Dateiname in der oberen Leiste, auch auf dem Handy
 - Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
 - Automatisch passende Text- und Rahmenfarben
@@ -30,6 +31,16 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Import und Export von `.drawio`- und `.xml`-Dateien
 - Import unkomprimierter und komprimierter draw.io-Diagramme in Browsern mit `DecompressionStream`
 - Responsive Oberfläche für Desktop und kleine Bildschirme
+
+## Bilder und Links
+
+Ein Item auswählen und im Inspector den Bereich **„Bild und Link“** öffnen:
+
+- **Bild hinzufügen/ändern** akzeptiert PNG, JPEG, WebP und GIF bis 10 MB. Das Bild wird auf höchstens 512 × 512 Pixel verkleinert und als JPEG-Data-URL direkt in der Mindmap eingebettet – ohne Cloud oder externe Bild-URL.
+- Unter **Link** sind HTTP, HTTPS und Mailto erlaubt. Fehlt das Protokoll, wird automatisch `https://` ergänzt. Die Übernahme erfolgt mit `Enter` oder beim Verlassen des Feldes.
+- Das **↗-Symbol** am Item öffnet den Link in einem neuen Tab. Bild und Link lassen sich separat wieder entfernen.
+
+Eingebettete Bilder vergrößern die draw.io-Datei und den benötigten lokalen Browserspeicher. Bei vielen oder großen Bildern ist ein regelmäßiger Export als Sicherungskopie wichtig.
 
 ## Einstellungen
 
@@ -87,7 +98,7 @@ node build.js --check
 node --test tests/*.test.js
 ```
 
-Die Tests decken das Datenmodell, die festen Ebenenfarben, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten, lokale HTML-/Script-Referenzen, das Einstellungsmenü sowie die eigenständige HTML-Datei ab.
+Die Tests decken das Datenmodell, Bilder und Links, die festen Ebenenfarben, automatische Layouts, XML-Sonderzeichen, komprimierte und unkomprimierte draw.io-Roundtrips, zyklische Kanten, lokale HTML-/Script-Referenzen, das Einstellungsmenü sowie die eigenständige HTML-Datei ab.
 
 ## Projektstruktur
 

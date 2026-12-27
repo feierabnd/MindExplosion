@@ -47,6 +47,33 @@ test('level color settings apply to existing and new nodes and survive draw.io r
   assert.equal(modelApi.getNode(imported, 'new-child').color, modelApi.getNode(withChild, 'new-child').color);
 });
 
+test('embedded images and links survive draw.io round trips', async () => {
+  const image = 'data:image/png;base64,iVBORw0KGgo=';
+  let model = modelApi.createEmptyModel('root');
+  model = modelApi.updateNode(model, 'root', { image, link: 'example.com/?a=1&b=2' });
+  assert.equal(modelApi.getNode(model, 'root').image, image);
+  assert.equal(modelApi.getNode(model, 'root').link, 'https://example.com/?a=1&b=2');
+
+  const xml = modelApi.serializeDrawio(model);
+  assert.match(xml, /mindmapImage="data:image\/png;base64,iVBORw0KGgo="/);
+  assert.match(xml, /link="https:\/\/example.com\/\?a=1&amp;b=2"/);
+  const imported = await modelApi.parseDrawio(xml);
+  assert.equal(modelApi.getNode(imported, 'root').image, image);
+  assert.equal(modelApi.getNode(imported, 'root').link, 'https://example.com/?a=1&b=2');
+});
+
+test('unsafe links and invalid embedded images are rejected', () => {
+  let model = modelApi.createEmptyModel('root');
+  model = modelApi.updateNode(model, 'root', {
+    image: 'data:image/svg+xml;base64,PHN2Zz4=',
+    link: 'javascript:alert(1)'
+  });
+  assert.equal(modelApi.getNode(model, 'root').image, '');
+  assert.equal(modelApi.getNode(model, 'root').link, '');
+  assert.equal(modelApi.normalizeLink('localhost:3000/path'), 'https://localhost:3000/path');
+  assert.equal(modelApi.normalizeLink('mailto:test@example.com'), 'mailto:test@example.com');
+});
+
 test('draw.io export and import preserve titles, file names, labels, links and relative positions', async () => {
   const model = modelApi.setFileName(modelApi.createDemoModel(), 'Produkt & Forschung.drawio');
   model.title = 'Produkt & Forschung <2026>';

@@ -42,6 +42,15 @@ test('the app provides draw.io import, export and local persistence', () => {
   assert.match(app, /Model\.parseDrawio\(xml\)/);
 });
 
+test('items provide embedded image and safe link editing', () => {
+  assert.match(html, /id="image-input"[^>]*accept="image\/png/);
+  assert.match(html, /id="item-link"/);
+  assert.match(app, /canvas\.toDataURL\('image\/jpeg'/);
+  assert.match(app, /Model\.normalizeLink\(value\)/);
+  assert.match(app, /window\.open\(node\.link, '_blank', 'noopener,noreferrer'\)/);
+  assert.match(app, /className = 'node-image'/);
+});
+
 test('settings provide fixed level colors instead of per-node color swatches', () => {
   assert.match(html, /id="settings-dialog"/);
   assert.match(html, /id="level-color-settings"/);

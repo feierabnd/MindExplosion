@@ -9,6 +9,7 @@
   const DEFAULT_HEIGHT = 64;
   const HORIZONTAL_SPACING = 230;
   const VERTICAL_SPACING = 96;
+  const MAX_IMAGE_LENGTH = 1500000;
   const DEFAULT_LEVEL_COLORS = ['#5b5bd6', '#e0e7ff', '#dcfce7', '#fef3c7', '#fce7f3', '#cffafe'];
 
   function error(code, message) {
@@ -19,6 +20,26 @@
 
   function cloneModel(model) {
     return JSON.parse(JSON.stringify(model));
+  }
+
+  function normalizeImage(value) {
+    if (typeof value !== 'string' || !value) return '';
+    const image = value.replace(/\s/g, '');
+    if (image.length > MAX_IMAGE_LENGTH) return '';
+    return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/]+={0,2}$/i.test(image) ? image : '';
+  }
+
+  function normalizeLink(value) {
+    let link = String(value || '').trim();
+    if (!link || link.length > 2048) return '';
+    const hasPort = /^[^\/:]+:\d+(?:[/?#]|$)/.test(link);
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(link) || hasPort) link = 'https://' + link;
+    try {
+      const url = new URL(link);
+      return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : '';
+    } catch (cause) {
+      return '';
+    }
   }
 
   function normalizeLevelColors(colors) {
@@ -76,6 +97,8 @@
       color: settings.color || DEFAULT_LEVEL_COLORS[1],
       textColor: settings.textColor || '#172033',
       strokeColor: settings.strokeColor || '#a5b4fc',
+      image: normalizeImage(settings.image),
+      link: normalizeLink(settings.link),
       side: settings.side === -1 ? -1 : settings.side === 1 ? 1 : null
     };
   }
@@ -162,7 +185,10 @@
       throw error('MISSING_PARENT', 'Der übergeordnete Knoten wurde nicht gefunden.');
     }
     const depth = node.parentId ? getDepth(model, node.parentId) + 1 : 0;
-    const styledNode = Object.assign({}, cloneModel(node), getLevelStyle(getLevelColors(model), depth));
+    const styledNode = Object.assign({}, cloneModel(node), {
+      image: normalizeImage(node.image),
+      link: normalizeLink(node.link)
+    }, getLevelStyle(getLevelColors(model), depth));
     return Object.assign({}, model, { nodes: model.nodes.concat([styledNode]) });
   }
 
@@ -172,6 +198,8 @@
       if (node.id !== id) return node;
       found = true;
       const updated = Object.assign({}, node, patch, { id: node.id });
+      updated.image = normalizeImage(updated.image);
+      updated.link = normalizeLink(updated.link);
       return Object.assign(updated, getLevelStyle(getLevelColors(model), getDepth(model, id)));
     });
     if (!found) throw error('MISSING_NODE', 'Der Knoten wurde nicht gefunden.');
@@ -328,7 +356,11 @@
       ].join(';') + ';';
       const x = node.x - node.width / 2 + offsetX;
       const y = node.y - node.height / 2 + offsetY;
-      cells.push('<mxCell id="' + escapeXml(node.id) + '" value="' + escapeXml(node.label) + '" style="' + escapeXml(style) + '" vertex="1" parent="1">');
+      const link = normalizeLink(node.link);
+      const image = normalizeImage(node.image);
+      const mediaAttributes = (link ? ' link="' + escapeXml(link) + '"' : '') +
+        (image ? ' mindmapImage="' + escapeXml(image) + '"' : '');
+      cells.push('<mxCell id="' + escapeXml(node.id) + '" value="' + escapeXml(node.label) + '" style="' + escapeXml(style) + '" vertex="1" parent="1"' + mediaAttributes + '>');
       cells.push('<mxGeometry x="' + x + '" y="' + y + '" width="' + node.width + '" height="' + node.height + '" as="geometry"/>');
       cells.push('</mxCell>');
     });
@@ -402,7 +434,9 @@
           height,
           color: style.fillColor && style.fillColor !== 'none' ? style.fillColor : DEFAULT_LEVEL_COLORS[1],
           textColor: style.fontColor || '#172033',
-          strokeColor: style.strokeColor || '#a5b4fc'
+          strokeColor: style.strokeColor || '#a5b4fc',
+          image: attributes.mindmapImage || '',
+          link: attributes.link || attributes.mindmapLink || ''
         });
         nodes.push(node);
         nodesById.set(node.id, node);
@@ -491,6 +525,8 @@
     getNode,
     getRoot,
     layoutModel,
+    normalizeImage,
+    normalizeLink,
     parseDrawio,
     removeNode,
     serializeDrawio,
