@@ -140,6 +140,11 @@
     return model.nodes.filter(function (node) { return node.parentId === id; });
   }
 
+  function getFocusNodeIds(model, id) {
+    if (!id || !getNode(model, id)) return null;
+    return new Set([id].concat(getChildren(model, id).map(function (node) { return node.id; })));
+  }
+
   function getRoot(model, id) {
     let current = getNode(model, id);
     const visited = new Set();
@@ -520,6 +525,7 @@
     getChildren,
     getDepth,
     getDescendantIds,
+    getFocusNodeIds,
     getLevelColors,
     getLevelStyle,
     getNode,

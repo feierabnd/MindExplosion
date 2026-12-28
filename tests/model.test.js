@@ -13,6 +13,19 @@ test('demo model has a root and connected descendants', () => {
   assert.equal(modelApi.getChildren(model, 'root').length, 3);
 });
 
+test('focus mode includes only the selected item and its direct children', () => {
+  const model = modelApi.createDemoModel();
+  const rootFocus = modelApi.getFocusNodeIds(model, 'root');
+  assert.deepEqual([...rootFocus].sort(), ['connections', 'ideas', 'projects', 'root']);
+  assert.equal(rootFocus.has('details'), false);
+
+  const childFocus = modelApi.getFocusNodeIds(model, 'ideas');
+  assert.deepEqual([...childFocus].sort(), ['details', 'ideas']);
+  assert.equal(childFocus.has('root'), false);
+  assert.equal(modelApi.getFocusNodeIds(model, null), null);
+  assert.equal(modelApi.getFocusNodeIds(model, 'missing'), null);
+});
+
 test('all nodes on the same depth use one fixed level color', () => {
   const model = modelApi.createDemoModel();
   const children = modelApi.getChildren(model, 'root');

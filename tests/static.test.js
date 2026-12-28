@@ -75,6 +75,18 @@ test('item card title and body have independent vertical scrolling', () => {
   assert.match(styles, /\.item-card-body\s*\{[^}]*overflow-y:\s*auto;/s);
 });
 
+test('footer toggles a marked focus mode for direct children', () => {
+  assert.match(html, /id="footer-focus"/);
+  assert.match(html, /id="i-focus"/);
+  assert.match(html, /id="footer-focus"[^>]*aria-pressed="false"/);
+  assert.match(app, /function toggleFocusMode\(\)/);
+  assert.match(app, /Model\.getFocusNodeIds\(model, focusId\)/);
+  assert.match(app, /is-focus-root/);
+  assert.match(app, /focusReturnView/);
+  assert.match(styles, /\.mind-node\.is-focus-root/);
+  assert.match(styles, /\.footer-action\.is-active/);
+});
+
 test('viewport supports wheel and two-finger pinch zoom', () => {
   assert.match(html, /Mausrad oder zwei Finger zum Zoomen/);
   assert.match(app, /const touchPointers = new Map\(\)/);

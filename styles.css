@@ -383,6 +383,34 @@ textarea:focus-visible,
   box-shadow: 0 0 0 3px #fff, 0 0 0 6px #6366f1, 0 10px 24px rgba(79, 70, 229, 0.2);
 }
 
+.mind-node.is-focus-root {
+  z-index: 2;
+  overflow: visible;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px var(--accent-soft), 0 14px 30px rgba(79, 70, 229, 0.24);
+}
+
+.mind-node.is-focus-root::after {
+  position: absolute;
+  top: -30px;
+  right: -5px;
+  z-index: 3;
+  padding: 4px 8px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  content: "Fokus";
+  pointer-events: none;
+  background: var(--accent);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+}
+
 .mind-node.has-image {
   justify-content: flex-start;
   gap: 8px;
@@ -1162,6 +1190,14 @@ kbd {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: #e0e7ff;
+}
+
+.footer-action.is-active,
+.footer-action.is-active:hover:not(:disabled) {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
 }
 
 .footer-action-dot {

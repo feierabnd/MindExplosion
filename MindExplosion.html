@@ -391,6 +391,34 @@ textarea:focus-visible,
   box-shadow: 0 0 0 3px #fff, 0 0 0 6px #6366f1, 0 10px 24px rgba(79, 70, 229, 0.2);
 }
 
+.mind-node.is-focus-root {
+  z-index: 2;
+  overflow: visible;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px var(--accent-soft), 0 14px 30px rgba(79, 70, 229, 0.24);
+}
+
+.mind-node.is-focus-root::after {
+  position: absolute;
+  top: -30px;
+  right: -5px;
+  z-index: 3;
+  padding: 4px 8px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  content: "Fokus";
+  pointer-events: none;
+  background: var(--accent);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+}
+
 .mind-node.has-image {
   justify-content: flex-start;
   gap: 8px;
@@ -1172,6 +1200,14 @@ kbd {
   border-color: #e0e7ff;
 }
 
+.footer-action.is-active,
+.footer-action.is-active:hover:not(:disabled) {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+}
+
 .footer-action-dot {
   position: absolute;
   top: 3px;
@@ -1536,6 +1572,7 @@ kbd {
     <symbol id="i-sibling" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="9" width="6" height="6" rx="1"/><path d="M8 12h8M12 9v6"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6V2Z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3.08V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.88-.34L17 4.2 19.8 7l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -1687,7 +1724,10 @@ kbd {
 
     <footer class="statusbar">
       <div class="save-status" data-state="saved"><span class="status-dot" aria-hidden="true"></span><span id="save-status-text">Lokal gespeichert</span></div>
-      <div class="footer-actions" role="group" aria-label="Bild und Link für das ausgewählte Item">
+      <div class="footer-actions" role="group" aria-label="Fokus, Bild und Link für das ausgewählte Item">
+        <button id="footer-focus" class="footer-action" type="button" title="Fokus auf ausgewähltes Item und direkte Child-Elemente" aria-label="Fokus auf ausgewähltes Item und direkte Child-Elemente" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg>
+        </button>
         <button id="footer-image" class="footer-action" type="button" title="Bild hinzufügen" aria-label="Bild hinzufügen">
           <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="footer-action-dot" aria-hidden="true"></span>
         </button>
@@ -1928,6 +1968,11 @@ kbd {
 
   function getChildren(model, id) {
     return model.nodes.filter(function (node) { return node.parentId === id; });
+  }
+
+  function getFocusNodeIds(model, id) {
+    if (!id || !getNode(model, id)) return null;
+    return new Set([id].concat(getChildren(model, id).map(function (node) { return node.id; })));
   }
 
   function getRoot(model, id) {
@@ -2310,6 +2355,7 @@ kbd {
     getChildren,
     getDepth,
     getDescendantIds,
+    getFocusNodeIds,
     getLevelColors,
     getLevelStyle,
     getNode,
@@ -2375,6 +2421,7 @@ kbd {
     removeImage: byId('remove-image'),
     chooseImage: byId('choose-image'),
     chooseImageLabel: byId('choose-image-label'),
+    footerFocus: byId('footer-focus'),
     footerImage: byId('footer-image'),
     footerLink: byId('footer-link'),
     imageDialog: byId('image-dialog'),
@@ -2414,6 +2461,8 @@ kbd {
   const view = { x: 0, y: 0, zoom: 1 };
   let model = null;
   let selectedId = null;
+  let focusId = null;
+  let focusReturnView = null;
   let history = [];
   let future = [];
   let saveTimer = null;
@@ -2544,11 +2593,17 @@ kbd {
     return 'M ' + start.x + ' ' + start.y + ' C ' + first.x + ' ' + first.y + ', ' + second.x + ' ' + second.y + ', ' + end.x + ' ' + end.y;
   }
 
+  function getVisibleNodes() {
+    const visibleIds = Model.getFocusNodeIds(model, focusId);
+    return visibleIds ? model.nodes.filter(function (node) { return visibleIds.has(node.id); }) : model.nodes;
+  }
+
   function renderEdges() {
+    const visibleIds = new Set(getVisibleNodes().map(function (node) { return node.id; }));
     const paths = [];
     model.nodes.forEach(function (node) {
       const parent = node.parentId ? Model.getNode(model, node.parentId) : null;
-      if (!parent) return;
+      if (!parent || !visibleIds.has(node.id) || !visibleIds.has(parent.id)) return;
       const path = document.createElementNS(SVG_NS, 'path');
       path.setAttribute('d', edgePath(parent, node));
       path.setAttribute('class', 'mind-edge' + (node.id === selectedId || parent.id === selectedId ? ' is-active' : ''));
@@ -2559,12 +2614,13 @@ kbd {
   }
 
   function renderNodes() {
-    const elements = model.nodes.map(function (node) {
+    const elements = getVisibleNodes().map(function (node) {
       const element = document.createElement('div');
       const root = Model.getRoot(model, node.id);
       const isRoot = root && root.id === node.id;
       const selected = node.id === selectedId;
       element.className = 'mind-node' + (isRoot ? ' is-root' : '') + (selected ? ' is-selected' : '') +
+        (node.id === focusId ? ' is-focus-root' : '') +
         (node.image ? ' has-image' : '') + (node.link ? ' has-link' : '');
       element.dataset.id = node.id;
       element.style.left = (node.x - node.width / 2) + 'px';
@@ -2578,7 +2634,8 @@ kbd {
       element.setAttribute('role', 'button');
       element.setAttribute('aria-pressed', String(selected));
       element.setAttribute('aria-label', node.label || 'Idee ohne Text');
-      element.title = 'Doppelklick zum Bearbeiten';
+      if (node.id === focusId) element.setAttribute('aria-current', 'true');
+      element.title = node.id === focusId ? 'Fokuszentrum · Doppelklick zum Bearbeiten' : 'Doppelklick zum Bearbeiten';
       if (node.image) {
         const image = document.createElement('img');
         image.className = 'node-image';
@@ -2626,6 +2683,7 @@ kbd {
     ui.addSibling.disabled = disabled;
     ui.deleteNode.disabled = disabled || model.nodes.length === 1;
     renderMedia(node);
+    renderFocusButton();
     renderItemCard();
     if (!node) {
       ui.selectionDepth.textContent = 'Keine Auswahl';
@@ -2635,6 +2693,17 @@ kbd {
     const depth = Model.getDepth(model, node.id);
     ui.selectionDepth.textContent = depth === 0 ? 'Hauptthema' : 'Ebene ' + (depth + 1);
     if (document.activeElement !== ui.nodeLabel) ui.nodeLabel.value = node.label;
+  }
+
+  function renderFocusButton() {
+    const active = Boolean(focusId && Model.getNode(model, focusId));
+    const selected = Model.getNode(model, selectedId);
+    const label = active ? 'Normalansicht wiederherstellen' : 'Fokus auf ausgewähltes Item und direkte Child-Elemente';
+    ui.footerFocus.disabled = !active && !selected;
+    ui.footerFocus.classList.toggle('is-active', active);
+    ui.footerFocus.setAttribute('aria-pressed', String(active));
+    ui.footerFocus.title = label;
+    ui.footerFocus.setAttribute('aria-label', label);
   }
 
   function renderMedia(node) {
@@ -2723,7 +2792,8 @@ kbd {
 
   function updateStats() {
     const count = model.nodes.length;
-    ui.nodeCount.textContent = count + (count === 1 ? ' Idee' : ' Ideen');
+    const visibleCount = getVisibleNodes().length;
+    ui.nodeCount.textContent = focusId ? visibleCount + ' von ' + count + ' Ideen' : count + (count === 1 ? ' Idee' : ' Ideen');
   }
 
   function renderFileName() {
@@ -2735,6 +2805,13 @@ kbd {
   function renderAll() {
     if (!model.nodes.length) return;
     if (!Model.getNode(model, selectedId)) selectedId = model.nodes[0].id;
+    if (focusId) {
+      const focusIds = Model.getFocusNodeIds(model, focusId);
+      if (!focusIds || !focusIds.has(selectedId)) {
+        focusId = null;
+        focusReturnView = null;
+      }
+    }
     if (document.activeElement !== ui.mapTitle) ui.mapTitle.value = model.title;
     renderFileName();
     document.title = model.title + ' – MindExplosion';
@@ -2756,6 +2833,37 @@ kbd {
     renderInspector();
   }
 
+  function toggleFocusMode() {
+    if (focusId) {
+      const returnView = focusReturnView;
+      focusId = null;
+      focusReturnView = null;
+      closeItemCard();
+      renderCanvas();
+      renderInspector();
+      updateStats();
+      if (returnView) {
+        view.x = returnView.x;
+        view.y = returnView.y;
+        view.zoom = returnView.zoom;
+        applyView();
+      }
+      showToast('Normalansicht wiederhergestellt.');
+      return;
+    }
+    const node = Model.getNode(model, selectedId);
+    if (!node) return;
+    focusReturnView = { x: view.x, y: view.y, zoom: view.zoom };
+    focusId = node.id;
+    closeItemCard();
+    renderCanvas();
+    renderInspector();
+    updateStats();
+    fitView();
+    const visibleCount = getVisibleNodes().length;
+    showToast('Fokusmodus: ' + visibleCount + (visibleCount === 1 ? ' Item sichtbar.' : ' Items sichtbar.'));
+  }
+
   function findNodeElement(id) {
     return Array.from(ui.nodesLayer.children).find(function (element) {
       return element.dataset.id === id;
@@ -2763,14 +2871,16 @@ kbd {
   }
 
   function fitView() {
-    if (!model || !model.nodes.length) return;
+    if (!model) return;
+    const nodes = getVisibleNodes();
+    if (!nodes.length) return;
     const width = ui.viewport.clientWidth;
     const height = ui.viewport.clientHeight;
     if (!width || !height) return;
-    const minX = Math.min.apply(null, model.nodes.map(function (node) { return node.x - node.width / 2; }));
-    const maxX = Math.max.apply(null, model.nodes.map(function (node) { return node.x + node.width / 2; }));
-    const minY = Math.min.apply(null, model.nodes.map(function (node) { return node.y - node.height / 2; }));
-    const maxY = Math.max.apply(null, model.nodes.map(function (node) { return node.y + node.height / 2; }));
+    const minX = Math.min.apply(null, nodes.map(function (node) { return node.x - node.width / 2; }));
+    const maxX = Math.max.apply(null, nodes.map(function (node) { return node.x + node.width / 2; }));
+    const minY = Math.min.apply(null, nodes.map(function (node) { return node.y - node.height / 2; }));
+    const maxY = Math.max.apply(null, nodes.map(function (node) { return node.y + node.height / 2; }));
     const mapWidth = Math.max(1, maxX - minX);
     const mapHeight = Math.max(1, maxY - minY);
     view.zoom = clamp(Math.min((width - 100) / mapWidth, (height - 100) / mapHeight), 0.25, 1.25);
@@ -3359,6 +3469,7 @@ kbd {
     ui.addChild.addEventListener('click', addChild);
     ui.addSibling.addEventListener('click', addSibling);
     ui.deleteNode.addEventListener('click', deleteSelected);
+    ui.footerFocus.addEventListener('click', toggleFocusMode);
     ui.footerImage.addEventListener('click', function () { openMediaDialog(ui.imageDialog); });
     ui.footerLink.addEventListener('click', function () { openMediaDialog(ui.linkDialog); });
     ui.closeItemCard.addEventListener('click', closeItemCard);

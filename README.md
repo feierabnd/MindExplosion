@@ -22,6 +22,7 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Bezeichnungen bearbeiten
 - Bilder und klickbare Links pro Item
 - Item-Card mit allen Details bei einem normalen Klick
+- Umschaltbarer Fokusmodus für ein Item und seine direkten Child-Elemente
 - Aktueller Dateiname in der oberen Leiste, auch auf dem Handy
 - Feste Hintergrundfarben je Ebene über das Einstellungsmenü festlegen
 - Automatisch passende Text- und Rahmenfarben
@@ -33,6 +34,16 @@ Für die Entwicklung kann stattdessen `index.html` geöffnet werden. Dann müsse
 - Import und Export von `.drawio`- und `.xml`-Dateien
 - Import unkomprimierter und komprimierter draw.io-Diagramme in Browsern mit `DecompressionStream`
 - Responsive Oberfläche für Desktop und kleine Bildschirme
+
+## Fokusmodus
+
+Ein Item auswählen und in der **unteren Statusleiste** das **Fokus-Icon** antippen. Danach sind nur noch das ausgewählte Item und seine **direkten Child-Elemente** sichtbar; Eltern, Geschwister, entferntere Nachfahren und alle anderen Items werden ausgeblendet. Auch Kanten zu ausgeblendeten Items verschwinden.
+
+- Das Fokus-Item trägt einen sichtbaren **„Fokus“-Badge** und eine kräftige Rahmenmarkierung.
+- Das Fokus-Icon ist aktiv eingefärbt; die Fußleiste zeigt **„x von y Ideen“**.
+- **Ansicht einpassen** berücksichtigt im Fokusmodus nur die sichtbaren Items.
+- Ein erneutes Antippen des Fokus-Icons stellt alle Items sowie die vorherige Position und Zoomstufe wieder her.
+- Der Fokusmodus ist eine temporäre Ansicht und wird nicht in der draw.io-Datei gespeichert.
 
 ## Item-Card
 
